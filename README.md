@@ -112,7 +112,7 @@ The source standards use five classifications; Field consolidates them into thre
 
 Field is archived on Zenodo. To cite it:
 
-> Gunda, V. (2026). *Field: an offline-first fitness testing and performance tracking app for coaches* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.23208441
+> Gunda, V. (2026). *Field Fitness Testing App: offline percentile-based performance tracking for coaches and PE teachers* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.23208441
 
 That DOI always resolves to the latest version; each release also gets its own version DOI on
 Zenodo (1.0.0 is [10.5281/zenodo.23208442](https://doi.org/10.5281/zenodo.23208442)). Citation metadata is also in
