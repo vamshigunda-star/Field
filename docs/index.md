@@ -32,4 +32,8 @@ Field isn't on the Play Store. Install it straight from GitHub:
 aren't automatic, so check the releases page now and then. Back up to Google Drive (Settings → Data Backup &
 Restore) before changing phones.
 
+**Exception:** if you installed version 1.0.1 or earlier from GitHub, back up to Google Drive first,
+uninstall, install the new version, then restore. Version 1.0.3 has a new signing key, so it can't
+install over those versions.
+
 Developed by Vamshi Gunda, Azim Premji University. Released under the MIT License.
