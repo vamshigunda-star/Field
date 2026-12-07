@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use Field in research or teaching, please cite it using the metadata below."
-title: "Field: an offline-first fitness testing and performance tracking app for coaches"
+title: "Field Fitness Testing App: offline percentile-based performance tracking for coaches and PE teachers"
 type: software
 authors:
   - family-names: Gunda
