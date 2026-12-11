@@ -13,6 +13,8 @@ import androidx.navigation.compose.rememberNavController
 import com.vamshi.field.ui.navigation.ALearningNavGraph
 import com.vamshi.field.ui.navigation.AdaptiveNavigationWrapper
 import com.vamshi.field.ui.theme.FieldTheme
+import com.vamshi.field.ui.update.InAppUpdateBanner
+import com.vamshi.field.ui.update.rememberInAppUpdate
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -28,7 +30,12 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     val navController = rememberNavController()
-                    AdaptiveNavigationWrapper(navController = navController) { modifier ->
+                    // Held here, not on a tab, so "Later" and a running download survive navigation.
+                    val inAppUpdate = rememberInAppUpdate()
+                    AdaptiveNavigationWrapper(
+                        navController = navController,
+                        mainTabBanner = { InAppUpdateBanner(inAppUpdate) }
+                    ) { modifier ->
                         ALearningNavGraph(
                             navController = navController,
                             modifier = modifier

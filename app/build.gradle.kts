@@ -214,6 +214,9 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.play.services.auth)
+
+    // In-app update prompt (Play installs only; quiet offline and on GitHub/debug builds)
+    implementation(libs.play.app.update)
     implementation(libs.google.api.client.android)
     implementation(libs.google.api.services.drive)
 }

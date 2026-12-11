@@ -62,6 +62,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 @Composable
 fun AdaptiveNavigationWrapper(
     navController: NavController,
+    // Shown above the bottom bar on the main tabs only, so it never covers a testing screen.
+    mainTabBanner: @Composable () -> Unit = {},
     content: @Composable (Modifier) -> Unit
 ) {
     val context = LocalContext.current
@@ -102,6 +104,14 @@ fun AdaptiveNavigationWrapper(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (isMainTab) {
+                // With the rail there's no bottom bar below the banner to clear the system nav.
+                Box(
+                    modifier = if (useNavRail) Modifier.navigationBarsPadding() else Modifier,
+                    contentAlignment = Alignment.Center
+                ) { mainTabBanner() }
+            }
             if (isMainTab && !useNavRail) {
                 Box(
                     modifier = Modifier
@@ -148,6 +158,7 @@ fun AdaptiveNavigationWrapper(
                     }
                 }
             }
+          }
         }
     ) { innerPadding ->
         if (useNavRail && isMainTab) {

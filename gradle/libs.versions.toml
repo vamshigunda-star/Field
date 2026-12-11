@@ -21,6 +21,7 @@ credentials = "1.2.2"
 googleApiClient = "2.6.0"
 googleApiDrive = "v3-rev20240521-2.0.0"
 playServicesAuth = "21.2.0"
+playAppUpdate = "2.1.0"
 coroutines = "1.11.0"
 material = "1.14.0"
 splashscreen = "1.0.1"
@@ -74,6 +75,7 @@ androidx-credentials-play-services-auth = { group = "androidx.credentials", name
 google-api-client-android = { group = "com.google.api-client", name = "google-api-client-android", version.ref = "googleApiClient" }
 google-api-services-drive = { group = "com.google.apis", name = "google-api-services-drive", version.ref = "googleApiDrive" }
 play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
+play-app-update = { group = "com.google.android.play", name = "app-update", version.ref = "playAppUpdate" }
 kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutines" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
