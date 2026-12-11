@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import com.vamshi.field.domain.model.standards.InputParadigm
 import com.vamshi.field.domain.model.standards.StageLimits
 import com.vamshi.field.domain.model.standards.StageScore
+import com.vamshi.field.domain.model.standards.TimeEntry
+import com.vamshi.field.domain.model.standards.TimeEntryMode
 
 /**
  * The Switcher that chooses the right module based on test paradigm
@@ -31,13 +33,15 @@ fun TestInputSwitcher(
     // Reach tests (back scratch, toe touch, trunk flexion) record a gap as a negative score.
     allowNegative: Boolean = false,
     // Beep and Yo-Yo cap the stage picker; custom Levels tests pass null.
-    stageLimits: StageLimits? = null
+    stageLimits: StageLimits? = null,
+    // Timed tests typed as "4:32" instead of 272. Only the keypad changes; the dialog converts.
+    timeMode: TimeEntryMode = TimeEntryMode.SECONDS
 ) {
     when (paradigm) {
         InputParadigm.NUMERIC -> NumericInputModule(currentValue, onValueChange, onSubmit, allowNegative)
         InputParadigm.INCREMENTAL -> IncrementalInputModule(currentValue, onValueChange, onSubmit)
         InputParadigm.MULTI_STAGE -> StageInputModule(currentValue, onValueChange, onSubmit, stageLimits)
-        else -> NumericInputModule(currentValue, onValueChange, onSubmit, allowNegative)
+        else -> NumericInputModule(currentValue, onValueChange, onSubmit, allowNegative, timeMode)
     }
 }
 
@@ -46,13 +50,19 @@ private fun NumericInputModule(
     value: String,
     onValueChange: (String) -> Unit,
     onSubmit: () -> Unit,
-    allowNegative: Boolean
+    allowNegative: Boolean,
+    timeMode: TimeEntryMode = TimeEntryMode.SECONDS
 ) {
+    val minutesMode = timeMode == TimeEntryMode.MINUTES_SECONDS
     val keys = listOf(
         listOf("7", "8", "9"),
         listOf("4", "5", "6"),
         listOf("1", "2", "3"),
-        if (allowNegative) listOf("±", ".", "0", "BACKSPACE") else listOf(".", "0", "BACKSPACE")
+        when {
+            minutesMode -> listOf(":", "0", ".", "BACKSPACE")
+            allowNegative -> listOf("±", ".", "0", "BACKSPACE")
+            else -> listOf(".", "0", "BACKSPACE")
+        }
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -65,7 +75,13 @@ private fun NumericInputModule(
                         onClick = {
                             when (key) {
                                 "BACKSPACE" -> if (value.isNotEmpty()) onValueChange(value.dropLast(1))
-                                "." -> if (!value.contains(".")) onValueChange(value + ".")
+                                // One colon, never leading: ":30" is a typo, not 30 s.
+                                ":" -> if (value.isNotEmpty() && !value.contains(":")) onValueChange(value + ":")
+                                // In Min:Sec a decimal belongs to the seconds, so "4.5" can't be
+                                // typed and misread as 4:50.
+                                "." -> if (minutesMode) {
+                                    if (value.contains(":") && !value.substringAfter(":").contains(".")) onValueChange(value + ".")
+                                } else if (!value.contains(".")) onValueChange(value + ".")
                                 "±" -> onValueChange(if (value.startsWith("-")) value.drop(1) else "-$value")
                                 else -> onValueChange(value + key)
                             }
@@ -77,7 +93,7 @@ private fun NumericInputModule(
         }
         
         // LARGE SUBMIT BUTTON
-        val isValid = value.toDoubleOrNull() != null
+        val isValid = if (minutesMode) TimeEntry.parse(value) != null else value.toDoubleOrNull() != null
         Button(
             onClick = onSubmit,
             modifier = Modifier.fillMaxWidth().height(56.dp),

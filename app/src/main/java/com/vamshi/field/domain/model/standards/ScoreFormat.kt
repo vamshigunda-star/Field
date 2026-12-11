@@ -82,3 +82,77 @@ fun parseScore(text: String, paradigm: InputParadigm?): Double? =
 /** Editable text for a saved score — the stage notation, or the plain number. */
 fun scoreInputText(raw: Double, paradigm: InputParadigm?): String =
     if (paradigm == InputParadigm.MULTI_STAGE) StageScore.format(raw) else raw.toString()
+
+/** How a coach types a timed score in the manual-entry dialog. Storage is always seconds. */
+enum class TimeEntryMode { SECONDS, MINUTES_SECONDS }
+
+/**
+ * Coach notation for long times: "4:32" or "4:32.15". Input only — the stored score is always
+ * seconds, so norms, ranking and range checks never see minutes.
+ */
+object TimeEntry {
+    private val SECOND_UNITS = setOf("s", "sec", "second", "seconds")
+
+    /** Offer the toggle only for seconds-denominated tests that can run past a minute. */
+    fun offersMinutes(unit: String, validMax: Double?): Boolean =
+        unit.trim().lowercase() in SECOND_UNITS && (validMax == null || validMax > 60.0)
+
+    /** Runs (min ≥ 60 s) open in Min:Sec; holds that can be 5 s open in Sec. */
+    fun defaultMode(unit: String, validMin: Double?, validMax: Double?): TimeEntryMode =
+        if (offersMinutes(unit, validMax) && (validMin ?: 0.0) >= 60.0)
+            TimeEntryMode.MINUTES_SECONDS else TimeEntryMode.SECONDS
+
+    /**
+     * "4:32" → 272.0, "4:32.5" → 272.5, "4" or "4:" → 240.0 (whole minutes). Null when the
+     * seconds part is ≥ 60, there is more than one ':', the minutes part has a '.', or the text
+     * is empty, negative or not numeric.
+     */
+    fun parse(text: String): Double? {
+        val parts = text.trim().split(":")
+        if (parts.size > 2) return null
+        val minutesText = parts[0]
+        if (minutesText.isEmpty() || !minutesText.all { it.isDigit() }) return null
+        val minutes = minutesText.toIntOrNull() ?: return null
+        val secondsText = parts.getOrNull(1).orEmpty()
+        if (secondsText.isEmpty()) return minutes * 60.0
+        if (!secondsText.all { it.isDigit() || it == '.' } || secondsText.startsWith(".")) return null
+        val seconds = secondsText.toDoubleOrNull() ?: return null
+        if (seconds >= 60.0) return null
+        // Rounded hundredths so "4:32.15" is exactly what format(272.15) gives back.
+        return (minutes * 6000 + (seconds * 100).roundToInt()) / 100.0
+    }
+
+    /** 272.0 → "4:32", 272.15 → "4:32.15", 272.5 → "4:32.50", 59.0 → "0:59". Inverse of [parse]. */
+    fun format(seconds: Double): String {
+        // Integer formatting throughout: "%.2f" would print "4:32,15" in comma-decimal locales.
+        val hundredths = (seconds * 100).roundToInt().coerceAtLeast(0)
+        val minutes = hundredths / 6000
+        val secs = (hundredths % 6000) / 100
+        val centis = hundredths % 100
+        val base = "$minutes:${secs.toString().padStart(2, '0')}"
+        return if (centis == 0) base else "$base.${centis.toString().padStart(2, '0')}"
+    }
+
+    /** 272.0 → "272 s", 272.15 → "272.15 s": the value a Min:Sec entry will be saved as. */
+    fun secondsLabel(seconds: Double): String {
+        val hundredths = (seconds * 100).roundToInt()
+        val centis = hundredths % 100
+        val whole = (hundredths / 100).toString()
+        return if (centis == 0) "$whole s" else "$whole.${centis.toString().padStart(2, '0')} s"
+    }
+}
+
+private fun usesMinutes(paradigm: InputParadigm?, timeMode: TimeEntryMode) =
+    timeMode == TimeEntryMode.MINUTES_SECONDS && paradigm != InputParadigm.MULTI_STAGE
+
+/** [parseScore] that also reads "4:32" when the dialog is in Min:Sec mode. Returns seconds. */
+fun parseScore(text: String, paradigm: InputParadigm?, timeMode: TimeEntryMode): Double? =
+    if (usesMinutes(paradigm, timeMode)) TimeEntry.parse(text) else parseScore(text, paradigm)
+
+/** [scoreInputText] in the dialog's current notation. */
+fun scoreInputText(raw: Double, paradigm: InputParadigm?, timeMode: TimeEntryMode): String =
+    if (usesMinutes(paradigm, timeMode)) TimeEntry.format(raw) else scoreInputText(raw, paradigm)
+
+/** A valid-range bound in the notation the coach is typing in. */
+fun formatRangeBound(raw: Double, paradigm: InputParadigm?, timeMode: TimeEntryMode): String =
+    if (usesMinutes(paradigm, timeMode)) TimeEntry.format(raw) else formatScore(raw, paradigm)

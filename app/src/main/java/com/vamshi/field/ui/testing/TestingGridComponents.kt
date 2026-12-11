@@ -4,6 +4,10 @@ import com.vamshi.field.domain.model.standards.InputParadigm
 import com.vamshi.field.domain.model.standards.scoreInputText
 import com.vamshi.field.domain.model.standards.parseScore
 import com.vamshi.field.domain.model.standards.formatScore
+import com.vamshi.field.domain.model.standards.formatRangeBound
+import com.vamshi.field.domain.model.standards.TimeEntry
+import com.vamshi.field.domain.model.standards.TimeEntryMode
+import com.vamshi.field.ui.components.testing.TimeEntryModeToggle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import android.util.Log
@@ -568,14 +572,22 @@ fun ScoreEntryDialog(
     validMax: Double? = null,
     stageLimits: com.vamshi.field.domain.model.standards.StageLimits? = null
 ) {
+    // Long runs can be typed as "4:32"; the score is still saved in seconds.
+    val offersMinutes = inputParadigm == InputParadigm.CHRONO && TimeEntry.offersMinutes(unit, validMax)
+    var timeMode by rememberSaveable(athleteName, currentResult?.id) {
+        mutableStateOf(
+            if (offersMinutes) TimeEntry.defaultMode(unit, validMin, validMax) else TimeEntryMode.SECONDS
+        )
+    }
     // Saveable so half-typed digits survive rotation and the coach switching apps.
     var scoreText by rememberSaveable(athleteName, currentResult?.id) {
-        mutableStateOf(currentResult?.let { scoreInputText(it.rawScore, inputParadigm) } ?: "")
+        mutableStateOf(currentResult?.let { scoreInputText(it.rawScore, inputParadigm, timeMode) } ?: "")
     }
     val scrollState = rememberScrollState()
+    val parsedSeconds = parseScore(scoreText, inputParadigm, timeMode)
 
     val isInRange = if (scoreText.isEmpty()) false else {
-        val score = parseScore(scoreText, inputParadigm)
+        val score = parsedSeconds
         if (score != null) {
             val validMinCheck = validMin?.let { score >= it } ?: true
             val validMaxCheck = validMax?.let { score <= it } ?: true
@@ -599,18 +611,36 @@ fun ScoreEntryDialog(
                     Text(athleteName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("$testName • $unit", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (offersMinutes) {
+                    TimeEntryModeToggle(
+                        mode = timeMode,
+                        onModeChange = { newMode ->
+                            // Convert what's typed rather than clearing it: 272 ↔ 4:32.
+                            scoreText = parsedSeconds?.let { scoreInputText(it, inputParadigm, newMode) } ?: ""
+                            timeMode = newMode
+                        }
+                    )
+                }
                     Surface(modifier = Modifier.fillMaxWidth().height(72.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(scoreText.ifEmpty { "—" }, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
                         }
                     }
+                    if (timeMode == TimeEntryMode.MINUTES_SECONDS && parsedSeconds != null) {
+                        // What will actually be saved, so "4:32" is visibly understood as 272 s.
+                        Text(
+                            "= ${TimeEntry.secondsLabel(parsedSeconds)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     if (!isInRange && scoreText.isNotEmpty()) {
                         Text(
                             text = buildString {
                                 append("Valid range: ")
-                                if (validMin != null) append("≥ ${formatScore(validMin, inputParadigm)}")
+                                if (validMin != null) append("≥ ${formatRangeBound(validMin, inputParadigm, timeMode)}")
                                 if (validMin != null && validMax != null) append(" and ")
-                                if (validMax != null) append("≤ ${formatScore(validMax, inputParadigm)}")
+                                if (validMax != null) append("≤ ${formatRangeBound(validMax, inputParadigm, timeMode)}")
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error
@@ -622,11 +652,12 @@ fun ScoreEntryDialog(
                     onValueChange = { scoreText = it },
                     onSubmit = {
                         if (isInRange) {
-                            parseScore(scoreText, inputParadigm)?.let { onSave(it) }
+                            parsedSeconds?.let { onSave(it) }
                         }
                     },
                     allowNegative = (validMin ?: 0.0) < 0.0,
-                    stageLimits = stageLimits
+                    stageLimits = stageLimits,
+                    timeMode = timeMode
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
