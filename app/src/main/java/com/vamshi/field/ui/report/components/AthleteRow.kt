@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.vamshi.field.domain.model.reports.LeaderboardRow
 import com.vamshi.field.ui.theme.ElectricBlue
 import com.vamshi.field.ui.theme.performanceZoneColors
@@ -89,10 +88,12 @@ fun AthleteLeaderRow(
                 }
             }
 
-            // Athlete Info (Bold Name + Subtitle)
+            // Athlete Info: name over score. The classification chip used to share the score
+            // line and got whatever width was left, so "Needs Improvement" broke mid-word
+            // over three lines on a phone. It now has its own line in the trailing column.
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -100,11 +101,12 @@ fun AthleteLeaderRow(
                 ) {
                     Text(
                         text = row.athleteName,
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp),
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (row.flagged) {
                         Box(
@@ -115,53 +117,51 @@ fun AthleteLeaderRow(
                     }
                 }
 
+                val scoreText = if (row.rawScore != null) "${formatScore(row.rawScore, row.inputParadigm)} ${row.unit}" else "Absent"
+                Text(
+                    text = scoreText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Trailing Section: percentile (+ trend, when there is a previous result) over
+            // the classification chip.
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val scoreText = if (row.rawScore != null) "${formatScore(row.rawScore, row.inputParadigm)} ${row.unit}" else "Absent"
-                    Text(
-                        text = scoreText,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    val classificationText = row.classificationLabel?.takeIf { it.isNotBlank() }
-                        ?: row.classification?.let { zoneLabel(it) }
-                    if (!classificationText.isNullOrBlank()) {
-                        Text(
-                            text = "•",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-                        val zone = performanceZoneColors(row.classification, isDark)
-                        Surface(
-                            shape = RoundedCornerShape(5.dp),
-                            color = zone.background
-                        ) {
-                            Text(
-                                text = classificationText,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = zone.text,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
-                            )
-                        }
+                    if (row.percentile != null) {
+                        PercentileChip(percentile = row.percentile)
                     }
+                    row.deltaPercentile?.let { DeltaArrow(deltaPercentile = it) }
                 }
-            }
 
-            // Trailing Section (Trend + Percentile)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DeltaArrow(deltaPercentile = row.deltaPercentile)
-
-                if (row.percentile != null) {
-                    PercentileChip(percentile = row.percentile)
+                val classificationText = row.classificationLabel?.takeIf { it.isNotBlank() }
+                    ?: zoneLabel(row.classification)
+                if (classificationText.isNotBlank() && classificationText != "—") {
+                    val zone = performanceZoneColors(row.classification, isDark)
+                    Surface(
+                        shape = RoundedCornerShape(5.dp),
+                        color = zone.background
+                    ) {
+                        Text(
+                            text = classificationText,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = zone.text,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                        )
+                    }
                 }
             }
         }
