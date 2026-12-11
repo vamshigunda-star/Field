@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -256,6 +257,26 @@ fun SettingsContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onAction(SettingsAction.OpenHowToUse) },
+            )
+
+            HorizontalDivider()
+
+            Text(
+                text = "Credits",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ListItem(
+                headlineContent = { Text("Developed by Vamshi Gunda") },
+                supportingContent = { Text("Azim Premji University") },
+                leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ListItem(
+                headlineContent = { Text("Norms compiled by Ayan Ahmad") },
+                supportingContent = { Text("Sports and Fitness Occupational Minor (OM), Azim Premji University") },
+                leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 

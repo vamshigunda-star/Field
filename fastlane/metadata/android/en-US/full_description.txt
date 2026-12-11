@@ -28,5 +28,5 @@ Norms are bracketed for childhood, adolescence, adults and older adults.
 • Everything is stored on your device. No account, no ads, no tracking.
 • Optional backup to your own Google Drive, restorable on a new phone.
 
-Field is free and open source (MIT licence), developed at Azim Premji University, Bengaluru, as a contribution to sports education.
+Field is free and open source (MIT licence), developed at Azim Premji University, Bengaluru, as a contribution to sports education. Norm data compiled by Ayan Ahmad.
 Source code: https://github.com/vamshigunda-star/Field

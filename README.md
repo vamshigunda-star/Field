@@ -108,6 +108,10 @@ The normative reference data in `app/src/main/assets/norms.csv` is drawn mostly 
 
 The source standards use five classifications; Field consolidates them into three performance zones.
 
+## Acknowledgements
+
+The normative data was compiled from these sources by **Ayan Ahmad** (Sports and Fitness Occupational Minor (OM), Azim Premji University), working as a research assistant on the project.
+
 ## How to cite
 
 Field is archived on Zenodo. To cite it:

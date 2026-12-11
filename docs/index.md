@@ -36,4 +36,5 @@ Restore) before changing phones.
 uninstall, install the new version, then restore. Version 1.0.3 has a new signing key, so it can't
 install over those versions.
 
-Developed by Vamshi Gunda, Azim Premji University. Released under the MIT License.
+Developed by Vamshi Gunda, Azim Premji University. Norm data compiled by Ayan Ahmad
+(Sports and Fitness Occupational Minor (OM), Azim Premji University). Released under the MIT License.

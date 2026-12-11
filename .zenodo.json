@@ -9,6 +9,13 @@
       "affiliation": "Azim Premji University"
     }
   ],
+  "contributors": [
+    {
+      "name": "Ahmad, Ayan",
+      "affiliation": "Azim Premji University",
+      "type": "DataCurator"
+    }
+  ],
   "license": "MIT",
   "access_right": "open",
   "keywords": [
