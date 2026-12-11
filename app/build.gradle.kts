@@ -1,5 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
+import com.github.triplet.gradle.androidpublisher.ReleaseStatus
+import com.github.triplet.gradle.androidpublisher.ResolutionStrategy
 
 
 plugins {
@@ -8,6 +10,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.androidx.baselineprofile)
+    alias(libs.plugins.play.publisher)
 }
 
 kotlin {
@@ -100,6 +103,30 @@ tasks.withType<Test>().configureEach {
     inputs.dir(layout.projectDirectory.dir("src/main/assets"))
         .withPropertyName("seedCatalogAssets")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// Publishing to Google Play (Gradle Play Publisher). One command builds the signed bundle and
+// uploads it to the closed-testing track:
+//   gradlew publishReleaseBundle                  -> uploads and releases to Alpha testers
+//   gradlew publishReleaseBundle -PplayDryRun=true -> Play checks everything, nothing is released
+// Needs `playCredentials=<path to service-account JSON>` in keystore.properties (outside the repo).
+// Without it the Play tasks are disabled, so contributors and CI still build.
+// Version code: AUTO asks Play for its highest code and uses the next one, so it never collides.
+// versionName is still set by hand above. Release notes: src/main/play/release-notes/en-US/default.txt
+// (500 characters max).
+val playCredentials: File? = rootProject.file("keystore.properties").takeIf { it.exists() }
+    ?.let { f -> Properties().apply { f.inputStream().use { load(it) } }.getProperty("playCredentials") }
+    ?.let { file(it) }
+    ?.takeIf { it.exists() }
+
+play {
+    enabled.set(playCredentials != null)
+    playCredentials?.let { serviceAccountCredentials.set(it) }
+    track.set("alpha")
+    defaultToAppBundles.set(true)
+    releaseStatus.set(ReleaseStatus.COMPLETED)
+    resolutionStrategy.set(ResolutionStrategy.AUTO)
+    commit.set(providers.gradleProperty("playDryRun").map { it != "true" }.orElse(true))
 }
 
 dependencies {
