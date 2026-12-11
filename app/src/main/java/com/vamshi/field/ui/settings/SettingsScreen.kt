@@ -26,6 +26,17 @@ import com.google.api.client.json.gson.GsonFactory
 import com.google.api.services.drive.Drive
 import com.google.api.services.drive.DriveScopes
 import com.vamshi.field.ui.components.AppTopBar
+import com.vamshi.field.ui.util.consentStatusCode
+import com.vamshi.field.ui.util.driveAuthMessage
+import com.vamshi.field.ui.util.driveAuthStatusCode
+import android.util.Log
+import android.content.Context
+import android.accounts.Account
+import com.vamshi.field.ui.util.DRIVE_AUTH_CANCELLED_MESSAGE
+import com.vamshi.field.ui.util.rememberGoogleAccountPicker
+import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.api.client.googleapis.json.GoogleJsonResponseException
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,12 +72,16 @@ fun SettingsContent(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // The account the coach picked in the chooser, kept across Google's consent screen.
+    var pickedAccount by remember { mutableStateOf<Account?>(null) }
 
     val authorizationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
         if (result.resultCode != android.app.Activity.RESULT_OK) {
-            onAction(SettingsAction.ConnectDriveError("Authorization cancelled or failed."))
+            val status = consentStatusCode(context, result.data)
+            Log.w("DriveAuth", "Consent returned resultCode=${result.resultCode} status=$status")
+            onAction(SettingsAction.ConnectDriveError(driveAuthMessage(status)))
             return@rememberLauncherForActivityResult
         }
 
@@ -76,9 +91,9 @@ fun SettingsContent(
                     .getAuthorizationResultFromIntent(result.data)
 
                 val accessToken = authResult.accessToken
-                if (accessToken != null) {
-                    val email = fetchEmailFromDrive(accessToken)
-                    onAction(SettingsAction.ConnectDriveSuccess(email ?: "Connected"))
+                val account = pickedAccount
+                if (accessToken != null && account != null) {
+                    onAction(verifyDriveAccess(context, accessToken, account))
                 } else {
                     onAction(SettingsAction.ConnectDriveError("Failed to get access token."))
                 }
@@ -88,16 +103,10 @@ fun SettingsContent(
         }
     }
 
-    val onConnectClick = {
-        val request = AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(
-                Scope(DriveScopes.DRIVE_APPDATA),
-                Scope("https://www.googleapis.com/auth/userinfo.email")
-            ))
-            .build()
-
+    val authorizeAccount: (Account) -> Unit = { account ->
+        pickedAccount = account
         Identity.getAuthorizationClient(context)
-            .authorize(request)
+            .authorize(driveAuthorizationRequest(account))
             .addOnSuccessListener { result ->
                 if (result.hasResolution()) {
                     authorizationLauncher.launch(
@@ -105,15 +114,30 @@ fun SettingsContent(
                     )
                 } else {
                     scope.launch {
-                        val email = result.accessToken?.let { fetchEmailFromDrive(it) }
-                        onAction(SettingsAction.ConnectDriveSuccess(email ?: "Connected"))
+                        val token = result.accessToken
+                        onAction(
+                            if (token != null) verifyDriveAccess(context, token, account)
+                            else SettingsAction.ConnectDriveError("Failed to get access token.")
+                        )
                     }
                 }
             }
             .addOnFailureListener { e ->
-                onAction(SettingsAction.ConnectDriveError("Authorization failed: ${e.message}"))
+                val status = e.driveAuthStatusCode()
+                Log.w("DriveAuth", "authorize() failed status=$status", e)
+                onAction(
+                    SettingsAction.ConnectDriveError(
+                        if (status != null) driveAuthMessage(status) else "Authorization failed: ${e.message}"
+                    )
+                )
             }
     }
+
+    val pickAccount = rememberGoogleAccountPicker(
+        onPicked = authorizeAccount,
+        onCancelled = { onAction(SettingsAction.ConnectDriveError(DRIVE_AUTH_CANCELLED_MESSAGE)) },
+    )
+    val onConnectClick = { pickAccount() }
 
     Scaffold(
         topBar = {
@@ -303,7 +327,48 @@ fun SettingsContent(
     }
 }
 
-private suspend fun fetchEmailFromDrive(accessToken: String): String? = withContext(Dispatchers.IO) {
+/**
+ * Confirms Drive actually accepts [accessToken] before calling the coach connected. Play services
+ * caches tokens and can hand back one Drive already rejects (401 "Active session is invalid"),
+ * which used to show as "Connected as: Connected" followed by every backup failing. On a 401,
+ * drop the cached token, get a fresh one silently and try once more.
+ */
+private suspend fun verifyDriveAccess(context: Context, accessToken: String, account: Account): SettingsAction {
+    when (val first = fetchEmailFromDrive(accessToken)) {
+        is DriveEmail.Ok -> return SettingsAction.ConnectDriveSuccess(first.email ?: account.name)
+        is DriveEmail.Failed -> if (first.statusCode != 401) return driveRefused(first.statusCode)
+    }
+
+    Log.w("DriveAuth", "Drive rejected the token (401); clearing it and retrying once")
+    withContext(Dispatchers.IO) {
+        runCatching { GoogleAuthUtil.clearToken(context, accessToken) }
+            .onFailure { Log.w("DriveAuth", "clearToken failed", it) }
+    }
+    val fresh = runCatching {
+        Identity.getAuthorizationClient(context).authorize(driveAuthorizationRequest(account)).await()
+    }.getOrNull()?.takeUnless { it.hasResolution() }?.accessToken
+        ?: return driveRefused(401)
+
+    return when (val second = fetchEmailFromDrive(fresh)) {
+        is DriveEmail.Ok -> SettingsAction.ConnectDriveSuccess(second.email ?: account.name)
+        is DriveEmail.Failed -> driveRefused(second.statusCode)
+    }
+}
+
+private fun driveRefused(statusCode: Int?): SettingsAction = SettingsAction.ConnectDriveError(
+    if (statusCode == 401 || statusCode == 403)
+        "Google signed you in, but Google Drive refused access for this account (HTTP $statusCode). " +
+            "If this is a school or work account, its administrator may block apps from using Drive. " +
+            "Try a personal Google account."
+    else "Couldn't reach Google Drive. Check your connection and try again."
+)
+
+private sealed interface DriveEmail {
+    data class Ok(val email: String?) : DriveEmail
+    data class Failed(val statusCode: Int?) : DriveEmail
+}
+
+private suspend fun fetchEmailFromDrive(accessToken: String): DriveEmail = withContext(Dispatchers.IO) {
     try {
         val drive = Drive.Builder(
             NetHttpTransport(),
@@ -314,8 +379,21 @@ private suspend fun fetchEmailFromDrive(accessToken: String): String? = withCont
         .setApplicationName("Field Backup")
         .build()
 
-        drive.about().get().setFields("user(emailAddress)").execute().user.emailAddress
-    } catch (_: Exception) {
-        null
+        val email = drive.about().get().setFields("user(emailAddress)").execute().user?.emailAddress
+        DriveEmail.Ok(email)
+    } catch (e: GoogleJsonResponseException) {
+        Log.w("DriveAuth", "Drive refused the token: ${e.statusCode} ${e.details?.message}", e)
+        DriveEmail.Failed(e.statusCode)
+    } catch (e: Exception) {
+        Log.w("DriveAuth", "Couldn't reach Drive", e)
+        DriveEmail.Failed(null)
     }
 }
+
+private fun driveAuthorizationRequest(account: Account): AuthorizationRequest = AuthorizationRequest.builder()
+    .setAccount(account)
+    .setRequestedScopes(listOf(
+        Scope(DriveScopes.DRIVE_APPDATA),
+        Scope("https://www.googleapis.com/auth/userinfo.email")
+    ))
+    .build()

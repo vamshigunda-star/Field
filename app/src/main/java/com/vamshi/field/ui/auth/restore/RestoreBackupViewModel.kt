@@ -6,6 +6,7 @@ import com.vamshi.field.domain.model.auth.AuthResult
 import com.vamshi.field.domain.usecase.auth.CompleteRestoreUseCase
 import com.vamshi.field.domain.usecase.backup.ListAvailableBackupsUseCase
 import com.vamshi.field.domain.usecase.backup.RestoreDataUseCase
+import com.vamshi.field.domain.usecase.backup.RememberDriveAccountUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +19,8 @@ import javax.inject.Inject
 class RestoreBackupViewModel @Inject constructor(
     private val listAvailableBackupsUseCase: ListAvailableBackupsUseCase,
     private val restoreDataUseCase: RestoreDataUseCase,
-    private val completeRestoreUseCase: CompleteRestoreUseCase
+    private val completeRestoreUseCase: CompleteRestoreUseCase,
+    private val rememberDriveAccountUseCase: RememberDriveAccountUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RestoreBackupUiState())
@@ -26,7 +28,10 @@ class RestoreBackupViewModel @Inject constructor(
 
     fun onAction(action: RestoreBackupAction) {
         when (action) {
-            RestoreBackupAction.AuthSucceeded -> loadBackups()
+            is RestoreBackupAction.AuthSucceeded -> {
+                rememberDriveAccountUseCase(action.accountName)
+                loadBackups()
+            }
             is RestoreBackupAction.AuthFailed ->
                 _uiState.update { it.copy(errorMessage = action.message) }
             is RestoreBackupAction.RestoreSelectedBackup -> restore(action.backupId)

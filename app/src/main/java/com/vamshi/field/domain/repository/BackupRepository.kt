@@ -33,4 +33,10 @@ interface BackupRepository {
      * Observes the syncing state of the background worker.
      */
     fun isSyncing(): Flow<Boolean>
+
+    /**
+     * Remembers which Google account the coach picked for Drive, so later backups and restores
+     * authorize that account instead of whichever one Play services treats as the default.
+     */
+    fun rememberDriveAccount(accountName: String)
 }

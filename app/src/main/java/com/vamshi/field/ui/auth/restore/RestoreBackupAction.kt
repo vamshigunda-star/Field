@@ -10,7 +10,7 @@ package com.vamshi.field.ui.auth.restore
  * restoring immediately; [RestoreSelectedBackup] is fired once the coach picks one.
  */
 sealed interface RestoreBackupAction {
-    data object AuthSucceeded : RestoreBackupAction
+    data class AuthSucceeded(val accountName: String) : RestoreBackupAction
     data class AuthFailed(val message: String) : RestoreBackupAction
     data class RestoreSelectedBackup(val backupId: String) : RestoreBackupAction
     data object DismissError : RestoreBackupAction

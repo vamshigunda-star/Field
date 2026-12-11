@@ -42,6 +42,16 @@ import com.google.api.services.drive.DriveScopes
 import com.vamshi.field.domain.model.backup.DriveBackupSummary
 import com.vamshi.field.ui.auth.components.AuthErrorBanner
 import com.vamshi.field.ui.components.AppTopBar
+import com.vamshi.field.ui.util.consentStatusCode
+import com.vamshi.field.ui.util.driveAuthMessage
+import com.vamshi.field.ui.util.driveAuthStatusCode
+import android.util.Log
+import android.accounts.Account
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.vamshi.field.ui.util.DRIVE_AUTH_CANCELLED_MESSAGE
+import com.vamshi.field.ui.util.rememberGoogleAccountPicker
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -84,12 +94,16 @@ fun RestoreBackupContent(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // The account the coach picked in the chooser, kept across Google's consent screen.
+    var pickedAccount by remember { mutableStateOf<Account?>(null) }
 
     val authorizationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
         if (result.resultCode != android.app.Activity.RESULT_OK) {
-            onAction(RestoreBackupAction.AuthFailed("Sign-in cancelled or failed."))
+            val status = consentStatusCode(context, result.data)
+            Log.w("DriveAuth", "Consent returned resultCode=${result.resultCode} status=$status")
+            onAction(RestoreBackupAction.AuthFailed(driveAuthMessage(status)))
             return@rememberLauncherForActivityResult
         }
 
@@ -97,16 +111,22 @@ fun RestoreBackupContent(
             try {
                 Identity.getAuthorizationClient(context)
                     .getAuthorizationResultFromIntent(result.data)
-                
-                onAction(RestoreBackupAction.AuthSucceeded)
+
+                val account = pickedAccount
+                onAction(
+                    if (account != null) RestoreBackupAction.AuthSucceeded(account.name)
+                    else RestoreBackupAction.AuthFailed("Choose a Google account first.")
+                )
             } catch (e: Exception) {
                 onAction(RestoreBackupAction.AuthFailed("Authorization failed: ${e.message}"))
             }
         }
     }
 
-    val onSignInClick = {
+    val authorizeAccount: (Account) -> Unit = { account ->
+        pickedAccount = account
         val request = AuthorizationRequest.builder()
+            .setAccount(account)
             .setRequestedScopes(listOf(
                 Scope(DriveScopes.DRIVE_APPDATA),
                 Scope("https://www.googleapis.com/auth/userinfo.email")
@@ -121,13 +141,25 @@ fun RestoreBackupContent(
                         IntentSenderRequest.Builder(result.pendingIntent!!.intentSender).build()
                     )
                 } else {
-                    onAction(RestoreBackupAction.AuthSucceeded)
+                    onAction(RestoreBackupAction.AuthSucceeded(account.name))
                 }
             }
             .addOnFailureListener { e ->
-                onAction(RestoreBackupAction.AuthFailed("Authorization failed: ${e.message}"))
+                val status = e.driveAuthStatusCode()
+                Log.w("DriveAuth", "authorize() failed status=$status", e)
+                onAction(
+                    RestoreBackupAction.AuthFailed(
+                        if (status != null) driveAuthMessage(status) else "Authorization failed: ${e.message}"
+                    )
+                )
             }
     }
+
+    val pickAccount = rememberGoogleAccountPicker(
+        onPicked = authorizeAccount,
+        onCancelled = { onAction(RestoreBackupAction.AuthFailed(DRIVE_AUTH_CANCELLED_MESSAGE)) },
+    )
+    val onSignInClick = { pickAccount() }
 
     Scaffold(
         topBar = {

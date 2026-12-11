@@ -391,6 +391,10 @@ class BackupRepositoryImpl @Inject constructor(
         return syncState
     }
 
+    override fun rememberDriveAccount(accountName: String) {
+        driveBackupHelper.rememberAccount(context, accountName)
+    }
+
     private companion object {
         const val KEY_LAST_BACKUP_TIMESTAMP = "last_backup_timestamp"
 
