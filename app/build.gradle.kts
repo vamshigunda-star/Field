@@ -129,6 +129,25 @@ play {
     commit.set(providers.gradleProperty("playDryRun").map { it != "true" }.orElse(true))
 }
 
+// A dry run leaves its Play edit open and GPP saves its id under build/gpp/. The next run reuses
+// that edit and adds its bundle beside the dry run's (versionCodes [5, 6]), and Play then refuses
+// the whole edit with 403 "Version 5 … will all receive APKs with higher version codes". So once
+// a dry run has validated, forget its edit and let the next run start a fresh one.
+if (providers.gradleProperty("playDryRun").orNull == "true") {
+    val gppDir = layout.buildDirectory.dir("gpp").get().asFile
+    rootProject.tasks.matching { it.name.startsWith("commitEditFor") }.configureEach {
+        doLast {
+            gppDir.listFiles { f -> f.isFile }?.forEach { it.delete() }
+        }
+    }
+}
+
+// An upload is a side effect on Play, not a file Gradle can cache: when the bundle hasn't changed,
+// Gradle marks publishReleaseBundle UP-TO-DATE, skips the upload and still reports success.
+tasks.matching { it.name.startsWith("publish") && it.name.endsWith("Bundle") }.configureEach {
+    outputs.upToDateWhen { false }
+}
+
 dependencies {
     constraints {
         // room3-testing's MigrationTestHelper deserializes the exported schema JSON with
