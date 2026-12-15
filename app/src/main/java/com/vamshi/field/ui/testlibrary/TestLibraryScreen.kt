@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +24,14 @@ import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.ThreePaneScaffoldNavigator
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -247,6 +255,63 @@ private fun TestLibraryBody(
 ) {
     val scope = rememberCoroutineScope()
     var activeVideoModal by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val listState = rememberLazyListState()
+
+    // Switching categories is single-open: tapping B closes A. Each category is ONE lazy item
+    // holding all its tests, and the LazyColumn anchors on its first visible item — so if A
+    // (above B) shrinks while it's on screen, everything below it, B included, gets yanked up
+    // (or the list spills into B's last tests). So A must not change while it's visible:
+    //
+    //  1. Tap B: B unfolds below its header (AnimatedVisibility), A stays visually open
+    //     ([collapsingId]), and the list scrolls B's header smoothly to the top. Nothing
+    //     above B changes, so nothing is pushed.
+    //  2. Once A is entirely above the viewport: pin the list on its first visible item and
+    //     drop A in the same frame. Items before the first visible one can change size
+    //     without moving anything on screen, so the collapse is invisible.
+    //
+    // Re-anchoring with a negative requestScrollToItem offset does NOT work — the list
+    // jumped to A's top on device — and collapsing A in place teleports B's header.
+    var collapsingId by remember { mutableStateOf<String?>(null) }
+    var switchJob by remember { mutableStateOf<Job?>(null) }
+    var switchToken by remember { mutableIntStateOf(0) }
+    val onToggleCategory: (String) -> Unit = { categoryId ->
+        val openId = uiState.expandedCategoryId
+        if (categoryId == openId) {
+            // Closing: the body shrinks below a header that doesn't move.
+            onAction(TestLibraryAction.OnToggleCategoryExpanded(categoryId))
+        } else {
+            switchJob?.cancel()
+            val targetIndex = uiState.categories.indexOfFirst { it.id == categoryId }
+            val openIndex = uiState.categories.indexOfFirst { it.id == openId }
+            val header = listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.key == "category_$categoryId" }
+            // Only an open category ABOVE the target can push it; one below just shrinks.
+            collapsingId = if (openIndex in 0 until targetIndex) openId else null
+            onAction(TestLibraryAction.OnToggleCategoryExpanded(categoryId))
+            if (header != null) {
+                val token = ++switchToken
+                switchJob = scope.launch {
+                    try {
+                        listState.animateScrollBy(header.offset.toFloat(), FieldMotion.defaultSpatial())
+                    } finally {
+                        // A newer tap owns collapsingId now — leave it alone.
+                        if (token == switchToken) {
+                            // If the coach grabbed the list, don't fight their drag with a pin.
+                            if (!listState.isScrollInProgress) {
+                                listState.requestScrollToItem(
+                                    listState.firstVisibleItemIndex,
+                                    listState.firstVisibleItemScrollOffset
+                                )
+                            }
+                            collapsingId = null
+                        }
+                    }
+                }
+            } else {
+                collapsingId = null
+            }
+        }
+    }
 
     BackHandler(navigator.canNavigateBack()) {
         scope.launch { navigator.navigateBack() }
@@ -258,13 +323,15 @@ private fun TestLibraryBody(
         listPane = {
             AnimatedPane {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     // Bottom room so the last card can scroll clear of the New Test FAB.
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     uiState.categories.forEach { category ->
-                        val isExpanded = category.id == uiState.expandedCategoryId
+                        val isExpanded = category.id == uiState.expandedCategoryId ||
+                            category.id == collapsingId // held open until scrolled off-screen
                         val categoryTests = uiState.allTests.filter { it.categoryId == category.id }
                         val visual = getCategoryVisual(category.name, category.radarAxis)
 
@@ -289,11 +356,24 @@ private fun TestLibraryBody(
                                         radarAxis = category.radarAxis,
                                         totalCount = categoryTests.size,
                                         isExpanded = isExpanded,
-                                        onClick = { onAction(TestLibraryAction.OnToggleCategoryExpanded(category.id)) },
+                                        onClick = { onToggleCategory(category.id) },
                                         isDocked = true
                                     )
 
-                                    if (isExpanded) {
+                                    AnimatedVisibility(
+                                        visible = isExpanded,
+                                        // Unfold/fold from the TOP, under the header. The default
+                                        // (Bottom) slides the tests past the header as it grows.
+                                        enter = expandVertically(
+                                            animationSpec = FieldMotion.defaultSpatial(),
+                                            expandFrom = Alignment.Top
+                                        ) + fadeIn(FieldMotion.defaultEffects()),
+                                        exit = shrinkVertically(
+                                            animationSpec = FieldMotion.defaultSpatial(),
+                                            shrinkTowards = Alignment.Top
+                                        ) + fadeOut(FieldMotion.defaultEffects())
+                                    ) {
+                                      Column {
                                         HorizontalDivider(
                                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                                             thickness = 1.dp
@@ -316,6 +396,7 @@ private fun TestLibraryBody(
                                                 )
                                             }
                                         }
+                                      }
                                     }
                                 }
                             }
