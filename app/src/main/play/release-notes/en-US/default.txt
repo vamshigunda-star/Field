@@ -1,1 +1,1 @@
-Google Drive backup now lets you choose which Google account to use, and explains why if Drive refuses an account. Leaderboard cards are tidier: names, scores, percentiles and ratings line up, and "Needs Improvement" no longer wraps.
+Long times can now be typed as minutes:seconds (e.g. 7:30). Play testers are told inside the app when an update is ready. Opening a category in the Tests Library is now smooth: the tests you opened appear at the top instead of the screen jumping. The norm data now credits its compiler, Ayan Ahmad.
