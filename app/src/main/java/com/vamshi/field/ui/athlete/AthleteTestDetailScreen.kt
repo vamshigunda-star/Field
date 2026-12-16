@@ -66,7 +66,6 @@ import com.vamshi.field.domain.model.reports.LeaderboardRow
 import com.vamshi.field.ui.components.AppTopBar
 import com.vamshi.field.ui.components.AppTopBarSubtitleColor
 import com.vamshi.field.ui.report.components.ChartPoint
-import com.vamshi.field.ui.report.components.ChartRangeFilter
 import com.vamshi.field.ui.report.components.NormBandLineChart
 import com.vamshi.field.ui.report.components.PercentileChip
 import com.vamshi.field.ui.report.components.ZoneChip
@@ -211,57 +210,35 @@ private fun DetailBody(
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Header Area (Compact ~15% space)
+                    // Header: title + attempt count. The Last 10 / Last 25 / 1 Year range chips
+                    // were removed: at realistic attempt counts they barely changed the chart, and
+                    // "1 Year" wrapped one letter per line at larger font sizes.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                "History",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                        Text(
+                            "History",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
 
-                            if (data.attempts.isNotEmpty()) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = if (isDark) ElectricBlue.copy(alpha = 0.20f) else ElectricBlue.copy(alpha = 0.12f)
-                                ) {
-                                    Text(
-                                        text = countOf(data.attempts.size, "attempt"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ElectricBlue,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        if (data.attempts.size >= 10) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                ChartRangeFilter.entries.forEach { range ->
-                                    val isSelected = uiState.selectedRange == range
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                        modifier = Modifier.clickable { onAction(AthleteTestDetailAction.OnSelectRange(range)) }
-                                    ) {
-                                        Text(
-                                            text = range.label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
+                        if (data.attempts.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isDark) ElectricBlue.copy(alpha = 0.20f) else ElectricBlue.copy(alpha = 0.12f)
+                            ) {
+                                Text(
+                                    text = countOf(data.attempts.size, "attempt"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ElectricBlue,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
                             }
                         }
                     }
@@ -296,78 +273,21 @@ private fun DetailBody(
                             isHigherBetter = data.test.isHigherBetter,
                             unit = data.test.unit,
                             inputParadigm = data.test.inputParadigm,
-                            selectedRange = uiState.selectedRange,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(280.dp)
                         )
                     }
-                }
-            }
-        }
 
-        // 2. Middle: Latest Result Card (Below Chart, strictly 2 uniform rows)
-        item {
-            val cls = latest?.classification ?: Classification.NO_DATA
-            val colors = zoneColors(cls, isDark)
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.bg.copy(alpha = if (isDark) 0.30f else 0.85f)),
-                border = BorderStroke(1.dp, colors.fg.copy(alpha = 0.25f))
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Row 1: Label & Date (Left) + Classification ZoneChip (Right)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (latest != null) "Latest result • ${df.format(Date(latest.date))}" else "Latest result",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.fg
+                    // Latest result: one quiet line, not a zone-tinted card. Score, date and zone
+                    // repeat the first attempt row; the percentile is the part only this shows.
+                    if (latest != null) {
+                        LatestResultLine(
+                            latest = latest,
+                            dateText = df.format(Date(latest.date)),
+                            unit = data.test.unit,
+                            inputParadigm = data.test.inputParadigm
                         )
-
-                        val latestLabel = latest?.classificationLabel?.takeIf { it.isNotBlank() }
-                            ?: zoneLabel(cls)
-                        ZoneChip(classification = cls, label = latestLabel)
-                    }
-
-                    // Row 2: Hero Score + Unit (Left) + Percentile Chip (Right)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = latest?.let { formatScore(it.rawScore, data.test.inputParadigm) } ?: "—",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.fg
-                            )
-                            Text(
-                                text = data.test.unit,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = colors.fg.copy(alpha = 0.85f),
-                                modifier = Modifier.padding(bottom = 3.dp)
-                            )
-                        }
-
-                        PercentileChip(percentile = latest?.percentile)
                     }
                 }
             }
@@ -475,6 +395,71 @@ private fun DetailBody(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * "Latest" footer inside the History card, sized like a leaderboard row: date over score on the
+ * left, percentile over a small zone tag on the right. It replaced a zone-tinted card with a
+ * headline-sized score that out-shouted the chart above it.
+ */
+@Composable
+private fun LatestResultLine(
+    latest: AttemptRow,
+    dateText: String,
+    unit: String,
+    inputParadigm: InputParadigm
+) {
+    val zone = zoneColors(latest.classification, isSystemInDarkTheme())
+    val zoneText = latest.classificationLabel?.takeIf { it.isNotBlank() } ?: zoneLabel(latest.classification)
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Latest · $dateText",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${formatScore(latest.rawScore, inputParadigm)} $unit".trim(),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                PercentileChip(percentile = latest.percentile)
+                if (latest.classification != Classification.NO_DATA) {
+                    Surface(shape = RoundedCornerShape(5.dp), color = zone.bg) {
+                        Text(
+                            text = zoneText,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = zone.fg,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                        )
                     }
                 }
             }

@@ -25,9 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -42,28 +44,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToInt
-
-enum class ChartRangeFilter(val label: String) {
-    LAST_10("Last 10"),
-    LAST_25("Last 25"),
-    ONE_YEAR("1 Year"),
-    ALL("All");
-
-    fun filter(points: List<ChartPoint>): List<ChartPoint> {
-        if (points.isEmpty()) return emptyList()
-        return when (this) {
-            LAST_10 -> points.takeLast(10)
-            LAST_25 -> points.takeLast(25)
-            ONE_YEAR -> {
-                val oneYearAgo = System.currentTimeMillis() - (365L * 24 * 60 * 60 * 1000)
-                val filtered = points.filter { it.date >= oneYearAgo }
-                if (filtered.size >= 2) filtered else points.takeLast(10)
-            }
-            ALL -> points
-        }
-    }
-}
 
 data class ChartPoint(
     val date: Long,
@@ -81,16 +61,11 @@ fun NormBandLineChart(
     unit: String = "",
     inputParadigm: InputParadigm = InputParadigm.NUMERIC,
     lineColor: Color = MaterialTheme.colorScheme.primary,
-    selectedRange: ChartRangeFilter = ChartRangeFilter.ALL,
     superiorColor: Color = performanceZoneColors(Classification.SUPERIOR).text,
     healthyColor: Color = performanceZoneColors(Classification.HEALTHY).text,
     needsColor: Color = performanceZoneColors(Classification.NEEDS_IMPROVEMENT).text
 ) {
-    val filteredPoints = remember(points, selectedRange) {
-        selectedRange.filter(points)
-    }
-
-    if (filteredPoints.isEmpty()) return
+    if (points.isEmpty()) return
 
     val isDark = isSystemInDarkTheme()
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -124,6 +99,15 @@ fun NormBandLineChart(
         )
     }
 
+    val axisCaptionStyle = remember(onSurfaceVariant) {
+        TextStyle(
+            color = onSurfaceVariant,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Start
+        )
+    }
+
     val dateLabelStyle = remember(onSurfaceVariant) {
         TextStyle(
             color = onSurfaceVariant.copy(alpha = 0.8f),
@@ -152,67 +136,75 @@ fun NormBandLineChart(
     }
 
     val density = LocalDensity.current
-    val leftPaddingPx = with(density) { 44.dp.toPx() }
+
+    // Round y-axis (0 / 30 / 60 …) sized once per data change, not per scrub frame. The left
+    // gutter fits the widest tick label; it was a fixed 44 dp that "130 kg" overflowed.
+    val scale = remember(points, avgSuperior, avgHealthy, inputParadigm) {
+        niceAxis(
+            values = points.map { it.rawScore } + listOfNotNull(avgSuperior, avgHealthy),
+            integerSteps = inputParadigm == InputParadigm.MULTI_STAGE
+        )
+    }
+    val tickLabels = remember(scale, axisLabelStyle) {
+        scale.ticks.map { tick ->
+            tick to textMeasurer.measure(formatTick(tick, scale.step, inputParadigm), axisLabelStyle)
+        }
+    }
+    // The unit is an axis caption, not glued onto the top tick ("1 seconds"). Timed tests plot
+    // with the axis flipped so "up" is still better; say so, or the axis reads upside-down.
+    val axisCaption = remember(unit, isHigherBetter, axisCaptionStyle) {
+        val text = when {
+            unit.isBlank() -> null
+            isHigherBetter -> unit
+            else -> "$unit · lower is better"
+        }
+        text?.let { textMeasurer.measure(it, axisCaptionStyle) }
+    }
+    val leftPaddingPx = with(density) {
+        val widest = tickLabels.maxOfOrNull { it.second.size.width } ?: 0
+        maxOf(widest + 10.dp.toPx(), 28.dp.toPx())
+    }
     val rightPaddingPx = with(density) { 16.dp.toPx() }
-    val topPaddingPx = with(density) { 24.dp.toPx() }
+    val topPaddingPx = with(density) { (if (axisCaption != null) 28.dp else 16.dp).toPx() }
     val bottomPaddingPx = with(density) { 32.dp.toPx() }
     val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f) }
+
+    fun nearestIndex(touchX: Float, width: Float): Int? {
+        val chartWidth = width - leftPaddingPx - rightPaddingPx
+        if (chartWidth <= 0f) return null
+        return points.indices.minByOrNull { i ->
+            val ptX = leftPaddingPx + if (points.size <= 1) {
+                chartWidth / 2f
+            } else {
+                (i.toFloat() / (points.size - 1)) * chartWidth
+            }
+            abs(ptX - touchX)
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(260.dp)
-            .pointerInput(filteredPoints) {
+            .pointerInput(points, leftPaddingPx) {
                 detectTapGestures(
                     onPress = { offset ->
-                        val chartWidth = size.width.toFloat() - leftPaddingPx - rightPaddingPx
-                        if (chartWidth > 0f && filteredPoints.isNotEmpty()) {
-                            val touchX = offset.x
-                            val nearest = filteredPoints.indices.minByOrNull { i ->
-                                val ptX = leftPaddingPx + if (filteredPoints.size <= 1) {
-                                    chartWidth / 2f
-                                } else {
-                                    (i.toFloat() / (filteredPoints.size - 1)) * chartWidth
-                                }
-                                abs(ptX - touchX)
-                            }
-                            scrubbedIndex = nearest
+                        nearestIndex(offset.x, size.width.toFloat())?.let {
+                            scrubbedIndex = it
                             tryAwaitRelease()
                             scrubbedIndex = null
                         }
                     }
                 )
             }
-            .pointerInput(filteredPoints) {
+            .pointerInput(points, leftPaddingPx) {
                 detectDragGestures(
                     onDragStart = { offset ->
-                        val chartWidth = size.width.toFloat() - leftPaddingPx - rightPaddingPx
-                        if (chartWidth > 0f && filteredPoints.isNotEmpty()) {
-                            val touchX = offset.x
-                            scrubbedIndex = filteredPoints.indices.minByOrNull { i ->
-                                val ptX = leftPaddingPx + if (filteredPoints.size <= 1) {
-                                    chartWidth / 2f
-                                } else {
-                                    (i.toFloat() / (filteredPoints.size - 1)) * chartWidth
-                                }
-                                abs(ptX - touchX)
-                            }
-                        }
+                        scrubbedIndex = nearestIndex(offset.x, size.width.toFloat())
                     },
                     onDrag = { change, _ ->
                         change.consume()
-                        val chartWidth = size.width.toFloat() - leftPaddingPx - rightPaddingPx
-                        if (chartWidth > 0f && filteredPoints.isNotEmpty()) {
-                            val touchX = change.position.x
-                            scrubbedIndex = filteredPoints.indices.minByOrNull { i ->
-                                val ptX = leftPaddingPx + if (filteredPoints.size <= 1) {
-                                    chartWidth / 2f
-                                } else {
-                                    (i.toFloat() / (filteredPoints.size - 1)) * chartWidth
-                                }
-                                abs(ptX - touchX)
-                            }
-                        }
+                        nearestIndex(change.position.x, size.width.toFloat())?.let { scrubbedIndex = it }
                     },
                     onDragEnd = { scrubbedIndex = null },
                     onDragCancel = { scrubbedIndex = null }
@@ -227,129 +219,87 @@ fun NormBandLineChart(
 
             if (chartWidth <= 0f || chartHeight <= 0f) return@Canvas
 
-            // Compute Y Extents
-            val scoreValues = filteredPoints.map { it.rawScore }
-            val benchmarkValues = listOfNotNull(avgSuperior, avgHealthy)
-            val allValues = scoreValues + benchmarkValues
-            val rawMinY = allValues.minOrNull() ?: 0.0
-            val rawMaxY = allValues.maxOrNull() ?: 10.0
-            val rangeSpan = (rawMaxY - rawMinY).let { if (it <= 0.001) (rawMaxY.takeIf { m -> m > 0 } ?: 10.0) else it }
-            val yPadding = rangeSpan * 0.15
-            val effectiveMinY = (rawMinY - yPadding).coerceAtLeast(0.0)
-            val effectiveMaxY = rawMaxY + yPadding
-            val effectiveSpan = (effectiveMaxY - effectiveMinY).coerceAtLeast(1.0)
+            val span = scale.span.takeIf { it > 0.0 } ?: 1.0
 
             fun getY(score: Double): Float {
                 val ratio = if (isHigherBetter) {
-                    ((score - effectiveMinY) / effectiveSpan).toFloat().coerceIn(0f, 1f)
+                    ((score - scale.min) / span).toFloat().coerceIn(0f, 1f)
                 } else {
-                    ((effectiveMaxY - score) / effectiveSpan).toFloat().coerceIn(0f, 1f)
+                    ((scale.max - score) / span).toFloat().coerceIn(0f, 1f)
                 }
                 return topPaddingPx + (chartHeight * (1f - ratio))
             }
 
             fun getX(index: Int): Float {
-                return if (filteredPoints.size <= 1) {
+                return if (points.size <= 1) {
                     leftPaddingPx + chartWidth / 2f
                 } else {
-                    leftPaddingPx + ((index.toFloat() / (filteredPoints.size - 1)) * chartWidth)
+                    leftPaddingPx + ((index.toFloat() / (points.size - 1)) * chartWidth)
                 }
             }
 
-            // 1. Horizontal Grid Lines & Y-Axis Labels
-            val ySteps = 4
-            for (i in 0..ySteps) {
-                val score = if (isHigherBetter) {
-                    effectiveMinY + (effectiveSpan * (i.toDouble() / ySteps))
-                } else {
-                    effectiveMaxY - (effectiveSpan * (i.toDouble() / ySteps))
-                }
-                val y = getY(score)
+            // 0. Axis caption (unit) above the tick column.
+            axisCaption?.let { caption ->
+                drawText(caption, topLeft = Offset(0f, (topPaddingPx - caption.size.height) / 2f - 2.dp.toPx()))
+            }
 
+            // 1. Horizontal grid lines & y-axis tick labels.
+            tickLabels.forEach { (tick, measured) ->
+                val y = getY(tick)
                 drawLine(
                     color = gridColor,
                     start = Offset(leftPaddingPx, y),
                     end = Offset(leftPaddingPx + chartWidth, y),
                     strokeWidth = 1.dp.toPx()
                 )
-
-                val rounded = score.roundToInt()
-                val scoreText = if (abs(score - rounded) < 0.1 || abs(score) >= 100) rounded.toString() else String.format(Locale.US, "%.1f", score)
-                val labelText = if (i == ySteps && unit.isNotBlank()) "$scoreText $unit" else scoreText
-                val measured = textMeasurer.measure(labelText, axisLabelStyle)
                 drawText(
                     textLayoutResult = measured,
                     topLeft = Offset(leftPaddingPx - measured.size.width - 6.dp.toPx(), y - measured.size.height / 2f)
                 )
             }
 
-            // 2. Benchmark Lines & Sticky Badges
-            if (avgSuperior != null) {
-                val supY = getY(avgSuperior)
+            // 2. Benchmark lines (under the data). Their badges are drawn after the data line so
+            // the line can't strike through them.
+            avgSuperior?.let {
                 drawLine(
                     color = superiorColor.copy(alpha = 0.7f),
-                    start = Offset(leftPaddingPx, supY),
-                    end = Offset(leftPaddingPx + chartWidth, supY),
+                    start = Offset(leftPaddingPx, getY(it)),
+                    end = Offset(leftPaddingPx + chartWidth, getY(it)),
                     strokeWidth = 1.5.dp.toPx(),
                     pathEffect = dashEffect
                 )
-                val badgeText = "Superior (${formatScore(avgSuperior, inputParadigm)})"
-                val measuredBadge = textMeasurer.measure(badgeText, benchmarkBadgeStyle.copy(color = superiorColor))
-                val pillWidth = measuredBadge.size.width + 10.dp.toPx()
-                val pillHeight = measuredBadge.size.height + 4.dp.toPx()
-                val pillX = leftPaddingPx + 8.dp.toPx()
-                val pillY = (supY - pillHeight - 2.dp.toPx()).coerceAtLeast(topPaddingPx)
-
-                drawRoundRect(
-                    color = surfaceColor.copy(alpha = 0.9f),
-                    topLeft = Offset(pillX, pillY),
-                    size = Size(pillWidth, pillHeight),
-                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                )
-                drawText(measuredBadge, topLeft = Offset(pillX + 5.dp.toPx(), pillY + 2.dp.toPx()))
             }
-
-            if (avgHealthy != null) {
-                val healthyY = getY(avgHealthy)
+            avgHealthy?.let {
                 drawLine(
                     color = healthyColor.copy(alpha = 0.7f),
-                    start = Offset(leftPaddingPx, healthyY),
-                    end = Offset(leftPaddingPx + chartWidth, healthyY),
+                    start = Offset(leftPaddingPx, getY(it)),
+                    end = Offset(leftPaddingPx + chartWidth, getY(it)),
                     strokeWidth = 1.5.dp.toPx(),
                     pathEffect = dashEffect
                 )
-                val badgeText = "Healthy (${formatScore(avgHealthy, inputParadigm)})"
-                val measuredBadge = textMeasurer.measure(badgeText, benchmarkBadgeStyle.copy(color = healthyColor))
-                val pillWidth = measuredBadge.size.width + 10.dp.toPx()
-                val pillHeight = measuredBadge.size.height + 4.dp.toPx()
-                val pillX = leftPaddingPx + 8.dp.toPx()
-                val pillY = (healthyY + 2.dp.toPx()).coerceAtMost(topPaddingPx + chartHeight - pillHeight)
-
-                drawRoundRect(
-                    color = surfaceColor.copy(alpha = 0.9f),
-                    topLeft = Offset(pillX, pillY),
-                    size = Size(pillWidth, pillHeight),
-                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                )
-                drawText(measuredBadge, topLeft = Offset(pillX + 5.dp.toPx(), pillY + 2.dp.toPx()))
             }
 
-            // 3. Adaptive Horizontal X-Axis Date Ticks & Vertical Grid
-            val timeSpan = (filteredPoints.last().date - filteredPoints.first().date).coerceAtLeast(0L)
+            // 3. X-axis date ticks & vertical grid. A label equal to the last one drawn is
+            // skipped, so three attempts on one day read "Nov 26" once, not three times.
+            val timeSpan = (points.last().date - points.first().date).coerceAtLeast(0L)
             val isLongSpan = timeSpan > (180L * 24 * 60 * 60 * 1000)
             val formatter = if (isLongSpan) yearDateFormatter else shortDateFormatter
 
             val tickIndices = when {
-                filteredPoints.size <= 4 -> filteredPoints.indices.toList()
+                points.size <= 4 -> points.indices.toList()
                 else -> {
-                    val n = filteredPoints.size
+                    val n = points.size
                     listOf(0, n / 3, (n * 2) / 3, n - 1).distinct()
                 }
             }
 
+            var lastDateLabel: String? = null
             tickIndices.forEach { idx ->
+                val dateStr = formatter.format(Date(points[idx].date))
+                if (dateStr == lastDateLabel) return@forEach
+                lastDateLabel = dateStr
+
                 val x = getX(idx)
-                // Draw vertical grid line
                 drawLine(
                     color = gridColor,
                     start = Offset(x, topPaddingPx),
@@ -357,67 +307,61 @@ fun NormBandLineChart(
                     strokeWidth = 1.dp.toPx()
                 )
 
-                val dateStr = formatter.format(Date(filteredPoints[idx].date))
                 val measuredDate = textMeasurer.measure(dateStr, dateLabelStyle)
                 val labelY = topPaddingPx + chartHeight + 8.dp.toPx()
-
-                // Clamp X position within bounds
                 var labelX = x - measuredDate.size.width / 2f
                 if (idx == 0) {
                     labelX = labelX.coerceAtLeast(leftPaddingPx - 4.dp.toPx())
-                } else if (idx == filteredPoints.lastIndex) {
+                } else if (idx == points.lastIndex) {
                     labelX = labelX.coerceAtMost(leftPaddingPx + chartWidth - measuredDate.size.width + 4.dp.toPx())
                 }
-
                 drawText(measuredDate, topLeft = Offset(labelX, labelY))
             }
 
-            // 4. Data Line & Gradient Area Fill
-            if (filteredPoints.isNotEmpty()) {
-                val linePath = Path()
-                val fillPath = Path()
-                filteredPoints.forEachIndexed { index, point ->
-                    val x = getX(index)
-                    val y = getY(point.rawScore)
-                    if (index == 0) {
-                        linePath.moveTo(x, y)
-                        fillPath.moveTo(x, topPaddingPx + chartHeight)
-                        fillPath.lineTo(x, y)
-                    } else {
-                        val prevX = getX(index - 1)
-                        val prevY = getY(filteredPoints[index - 1].rawScore)
-                        val ctrlX = prevX + (x - prevX) / 2f
-                        linePath.cubicTo(ctrlX, prevY, ctrlX, y, x, y)
-                        fillPath.cubicTo(ctrlX, prevY, ctrlX, y, x, y)
-                    }
-                }
-                fillPath.lineTo(getX(filteredPoints.lastIndex), topPaddingPx + chartHeight)
-                fillPath.close()
-
-                drawPath(
-                    path = fillPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            lineColor.copy(alpha = if (isDark) 0.35f else 0.22f),
-                            lineColor.copy(alpha = 0.02f)
-                        ),
-                        startY = topPaddingPx,
-                        endY = topPaddingPx + chartHeight
-                    )
-                )
-                drawPath(
-                    path = linePath,
-                    color = lineColor,
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-                )
-            }
-
-            // 5. Data Points Density-Aware Rendering
-            val pointCount = filteredPoints.size
-            filteredPoints.forEachIndexed { index, point ->
+            // 4. Data line & gradient area fill.
+            val linePath = Path()
+            val fillPath = Path()
+            points.forEachIndexed { index, point ->
                 val x = getX(index)
                 val y = getY(point.rawScore)
-                val isLatest = index == filteredPoints.lastIndex
+                if (index == 0) {
+                    linePath.moveTo(x, y)
+                    fillPath.moveTo(x, topPaddingPx + chartHeight)
+                    fillPath.lineTo(x, y)
+                } else {
+                    val prevX = getX(index - 1)
+                    val prevY = getY(points[index - 1].rawScore)
+                    val ctrlX = prevX + (x - prevX) / 2f
+                    linePath.cubicTo(ctrlX, prevY, ctrlX, y, x, y)
+                    fillPath.cubicTo(ctrlX, prevY, ctrlX, y, x, y)
+                }
+            }
+            fillPath.lineTo(getX(points.lastIndex), topPaddingPx + chartHeight)
+            fillPath.close()
+
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        lineColor.copy(alpha = if (isDark) 0.35f else 0.22f),
+                        lineColor.copy(alpha = 0.02f)
+                    ),
+                    startY = topPaddingPx,
+                    endY = topPaddingPx + chartHeight
+                )
+            )
+            drawPath(
+                path = linePath,
+                color = lineColor,
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            )
+
+            // 5. Data points, density-aware.
+            val pointCount = points.size
+            points.forEachIndexed { index, point ->
+                val x = getX(index)
+                val y = getY(point.rawScore)
+                val isLatest = index == points.lastIndex
 
                 when {
                     pointCount <= 20 -> {
@@ -442,14 +386,43 @@ fun NormBandLineChart(
                 }
             }
 
-            // 6. Interactive Touch Scrubbing & Callout Cursor
+            // 6. Benchmark badges, above the data so they stay legible.
+            avgSuperior?.let {
+                val supY = getY(it)
+                val badge = textMeasurer.measure(
+                    "Superior (${formatScore(it, inputParadigm)})",
+                    benchmarkBadgeStyle.copy(color = superiorColor)
+                )
+                val pillHeight = badge.size.height + 4.dp.toPx()
+                drawBenchmarkBadge(
+                    badge = badge,
+                    x = leftPaddingPx + 8.dp.toPx(),
+                    y = (supY - pillHeight - 2.dp.toPx()).coerceAtLeast(topPaddingPx),
+                    background = surfaceColor
+                )
+            }
+            avgHealthy?.let {
+                val healthyY = getY(it)
+                val badge = textMeasurer.measure(
+                    "Healthy (${formatScore(it, inputParadigm)})",
+                    benchmarkBadgeStyle.copy(color = healthyColor)
+                )
+                val pillHeight = badge.size.height + 4.dp.toPx()
+                drawBenchmarkBadge(
+                    badge = badge,
+                    x = leftPaddingPx + 8.dp.toPx(),
+                    y = (healthyY + 2.dp.toPx()).coerceAtMost(topPaddingPx + chartHeight - pillHeight),
+                    background = surfaceColor
+                )
+            }
+
+            // 7. Interactive touch scrubbing & callout.
             scrubbedIndex?.let { idx ->
-                if (idx in filteredPoints.indices) {
-                    val activePt = filteredPoints[idx]
+                if (idx in points.indices) {
+                    val activePt = points[idx]
                     val scrubX = getX(idx)
                     val scrubY = getY(activePt.rawScore)
 
-                    // Vertical Hairline Cursor
                     drawLine(
                         color = lineColor.copy(alpha = 0.8f),
                         start = Offset(scrubX, topPaddingPx),
@@ -458,12 +431,10 @@ fun NormBandLineChart(
                         pathEffect = dashEffect
                     )
 
-                    // Highlight Active Point Circle
                     drawCircle(color = lineColor.copy(alpha = 0.40f), radius = 9.dp.toPx(), center = Offset(scrubX, scrubY))
                     drawCircle(color = lineColor, radius = 5.5.dp.toPx(), center = Offset(scrubX, scrubY))
                     drawCircle(color = Color.White, radius = 2.5.dp.toPx(), center = Offset(scrubX, scrubY))
 
-                    // Floating Tooltip Badge
                     val scoreStr = formatScore(activePt.rawScore, inputParadigm)
                     val dateFormatted = fullDateFormatter.format(Date(activePt.date))
                     val pctStr = activePt.percentile?.let { " · p$it" } ?: ""
@@ -476,7 +447,7 @@ fun NormBandLineChart(
                     val tipHeight = measuredTooltip.size.height + (tipPaddingV * 2)
 
                     var tipX = scrubX - tipWidth / 2f
-                    tipX = tipX.coerceIn(leftPaddingPx, leftPaddingPx + chartWidth - tipWidth)
+                    tipX = tipX.coerceIn(leftPaddingPx, (leftPaddingPx + chartWidth - tipWidth).coerceAtLeast(leftPaddingPx))
                     val tipY = (scrubY - tipHeight - 10.dp.toPx()).coerceAtLeast(topPaddingPx)
 
                     drawRoundRect(
@@ -500,4 +471,14 @@ fun NormBandLineChart(
             }
         }
     }
+}
+
+private fun DrawScope.drawBenchmarkBadge(badge: TextLayoutResult, x: Float, y: Float, background: Color) {
+    drawRoundRect(
+        color = background.copy(alpha = 0.9f),
+        topLeft = Offset(x, y),
+        size = Size(badge.size.width + 10.dp.toPx(), badge.size.height + 4.dp.toPx()),
+        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+    )
+    drawText(badge, topLeft = Offset(x + 5.dp.toPx(), y + 2.dp.toPx()))
 }

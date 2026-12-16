@@ -76,7 +76,11 @@ import com.vamshi.field.domain.model.reports.AthleteFlag
 import com.vamshi.field.domain.model.reports.AthleteTestTile
 import com.vamshi.field.domain.model.reports.Classification
 import com.vamshi.field.domain.model.reports.FlagType
-import com.vamshi.field.ui.report.components.MiniSparkline
+import com.vamshi.field.ui.report.components.DeltaArrow
+import com.vamshi.field.ui.report.components.zoneLabel
+import com.vamshi.field.ui.components.CollapsibleSectionHeader
+import com.vamshi.field.ui.util.countOf
+import androidx.compose.material.icons.filled.Assessment
 import com.vamshi.field.ui.report.components.PercentileChip
 import com.vamshi.field.ui.theme.performanceZoneColors
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -350,94 +354,29 @@ fun IndividualTestBreakdownCard(
     modifier: Modifier = Modifier
 ) {
     val isDark = isSystemInDarkTheme()
-    val rotationAngle by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "chevronRotation"
-    )
     val visibleTiles = if (expanded) tiles else tiles.take(collapsedCount)
 
+    // Same container and header as the event report's Leaderboard card.
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.50f))
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // 1. Primary Header Row (Same bright surface background as test cards)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggle() }
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(ElectricBlue)
-                )
-                Spacer(Modifier.width(10.dp))
+            CollapsibleSectionHeader(
+                title = "Individual Test Breakdown",
+                badgeText = countOf(tiles.size, "test"),
+                isExpanded = expanded,
+                onToggle = onToggle,
+                icon = Icons.Default.Assessment
+            )
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Individual Test Breakdown",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = if (isDark) ElectricBlue.copy(alpha = 0.2f) else ElectricBlue.copy(alpha = 0.12f)
-                        ) {
-                            Text(
-                                text = "${tiles.size}",
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (isDark) AquaCyan else ElectricBlue
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    val subtitle = if (expanded) {
-                        "Showing all ${tiles.size} recorded metrics"
-                    } else {
-                        "Showing $collapsedCount preview • ${tiles.size} tests recorded"
-                    }
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                // Interactive Animated Chevron Button
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.5f else 0.6f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ExpandMore,
-                        contentDescription = if (expanded) "Collapse" else "Expand",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .rotate(rotationAngle)
-                    )
-                }
-            }
-
-            // 2. Nested Test Items (Discrete Cards with Spaced Separation)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 visibleTiles.forEach { tile ->
@@ -448,7 +387,7 @@ fun IndividualTestBreakdownCard(
                 }
             }
 
-            // 3. Bottom Footer (Show all X tests button when collapsed)
+            // Footer: "Show all X tests" while collapsed.
             if (!expanded && tiles.size > collapsedCount) {
                 HorizontalDivider(
                     modifier = Modifier.fillMaxWidth(),
@@ -468,7 +407,7 @@ fun IndividualTestBreakdownCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Show all ${tiles.size} tests",
+                            text = "Show all ${countOf(tiles.size, "test")}",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -486,6 +425,12 @@ fun IndividualTestBreakdownCard(
     }
 }
 
+/**
+ * One test in the breakdown, laid out like [com.vamshi.field.ui.report.components.AthleteLeaderRow]:
+ * name over "score unit" on the left, percentile + trend over the zone tag on the right. The score
+ * used to be a zone-coloured titleLarge beside a titleMedium name, so the number dwarfed the test
+ * and long names truncated first.
+ */
 @Composable
 fun TestBreakdownItemRow(
     tile: AthleteTestTile,
@@ -493,7 +438,7 @@ fun TestBreakdownItemRow(
     modifier: Modifier = Modifier
 ) {
     val isDark = isSystemInDarkTheme()
-    val zone = performanceZoneColors(tile.classification)
+    val zone = performanceZoneColors(tile.classification, isDark)
     val percentile = tile.latestResult?.percentile
     val delta = tile.deltaPercentile?.takeIf { it != 0 }
     val scoreText = tile.latestResult?.rawScore?.let { formatScore(it, tile.test.inputParadigm) }
@@ -508,7 +453,7 @@ fun TestBreakdownItemRow(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         color = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = 1.dp,
@@ -519,77 +464,62 @@ fun TestBreakdownItemRow(
             .fillMaxWidth()
             .clearAndSetSemantics { contentDescription = description }
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Line 1: test name, then the score in its zone colour.
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
                     text = tile.test.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.width(12.dp))
-                if (scoreText != null) {
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = scoreText,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = if (tile.classification == Classification.NO_DATA) MaterialTheme.colorScheme.onSurface else zone.text
-                        )
-                        Text(
-                            text = tile.test.unit,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 2.dp)
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "—",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.40f),
-                    modifier = Modifier.padding(start = 8.dp).size(18.dp)
+                Text(
+                    text = scoreText?.let { "$it ${tile.test.unit}".trim() } ?: "Not tested",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Puts the unit under the number at large font sizes rather than cutting it.
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            // Line 2: where the athlete sits (percentile + zone) and which way they're moving.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                if (percentile != null) PercentileChip(percentile = percentile)
-                ZoneChip(classification = tile.classification)
-                if (delta != null) {
-                    val deltaZone = if (delta > 0) Classification.SUPERIOR else Classification.NEEDS_IMPROVEMENT
-                    Text(
-                        text = if (delta > 0) "↑ $delta pts" else "↓ ${-delta} pts",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = performanceZoneColors(deltaZone).text
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (percentile != null) PercentileChip(percentile = percentile)
+                    delta?.let { DeltaArrow(deltaPercentile = it) }
                 }
-                Spacer(Modifier.weight(1f))
-                if (tile.sparkline.size >= 2) {
-                    MiniSparkline(points = tile.sparkline)
+                if (tile.classification != Classification.NO_DATA) {
+                    Surface(
+                        shape = RoundedCornerShape(5.dp),
+                        color = zone.background
+                    ) {
+                        Text(
+                            text = zoneLabel(tile.classification),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = zone.text,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                        )
+                    }
                 }
             }
         }

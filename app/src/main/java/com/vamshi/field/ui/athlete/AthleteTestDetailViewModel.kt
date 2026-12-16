@@ -7,7 +7,6 @@ import com.vamshi.field.domain.model.reports.AthleteTestDetailData
 import com.vamshi.field.domain.model.reports.AttemptRow
 import com.vamshi.field.domain.repository.TestingRepository
 import com.vamshi.field.domain.usecase.reports.ObserveAthleteTestDetailUseCase
-import com.vamshi.field.ui.report.components.ChartRangeFilter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +24,6 @@ data class AthleteTestDetailUiState(
     val errorMessage: String? = null,
     val isDeleting: Boolean = false,
     val deleteCandidate: AttemptRow? = null,
-    val selectedRange: ChartRangeFilter = ChartRangeFilter.ALL
 )
 
 sealed interface AthleteTestDetailAction {
@@ -35,7 +33,6 @@ sealed interface AthleteTestDetailAction {
     data class OnRequestDelete(val attempt: AttemptRow) : AthleteTestDetailAction
     data object OnConfirmDelete : AthleteTestDetailAction
     data object OnDismissDelete : AthleteTestDetailAction
-    data class OnSelectRange(val range: ChartRangeFilter) : AthleteTestDetailAction
 }
 
 @HiltViewModel
@@ -110,7 +107,6 @@ class AthleteTestDetailViewModel @Inject constructor(
             is AthleteTestDetailAction.OnRequestDelete -> _uiState.update { it.copy(deleteCandidate = action.attempt) }
             AthleteTestDetailAction.OnDismissDelete -> _uiState.update { it.copy(deleteCandidate = null) }
             AthleteTestDetailAction.OnConfirmDelete -> confirmDelete()
-            is AthleteTestDetailAction.OnSelectRange -> _uiState.update { it.copy(selectedRange = action.range) }
             AthleteTestDetailAction.OnNavigateBack -> Unit
         }
     }

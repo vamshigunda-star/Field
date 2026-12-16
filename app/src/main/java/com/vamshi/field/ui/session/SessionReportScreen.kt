@@ -76,6 +76,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.vamshi.field.domain.model.reports.Classification
 import com.vamshi.field.domain.model.reports.LeaderboardRow
 import com.vamshi.field.ui.components.AppTopBar
+import com.vamshi.field.ui.components.CollapsibleSectionHeader
 import com.vamshi.field.ui.components.AppTopBarActionButton
 import com.vamshi.field.ui.components.AppTopBarSubtitleColor
 import com.vamshi.field.ui.report.components.AthleteLeaderRow
@@ -706,81 +707,6 @@ private fun getImprovementText(test: com.vamshi.field.domain.model.standards.Fit
     test.name.contains("Beep", ignoreCase = true) || test.name.contains("PACER", ignoreCase = true) -> "Interval runs (400m repeats) and long-duration steady-state cardio."
     test.name.contains("Agility", ignoreCase = true) -> "5-10-5 shuttle drills, ladder work, and deceleration stops."
     else -> "Follow standard age-appropriate fitness progression protocols."
-}
-
-@Composable
-private fun CollapsibleSectionHeader(
-    title: String,
-    isExpanded: Boolean,
-    onToggle: () -> Unit,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    badgeText: String? = null,
-    badgeColor: Color? = null,
-    badgeTextColor: Color? = null
-) {
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (isExpanded) 180f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "chevronRotation"
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onToggle)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (badgeText != null) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = badgeColor ?: MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                ) {
-                    Text(
-                        text = badgeText,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = badgeTextColor ?: MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.ExpandMore,
-                contentDescription = if (isExpanded) "Collapse" else "Expand",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(18.dp)
-                    .rotate(chevronRotation)
-            )
-        }
-    }
 }
 
 @Composable
