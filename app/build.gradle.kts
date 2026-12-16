@@ -40,7 +40,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 4
-        versionName = "1.0.5"
+        versionName = "1.0.6"
 
         testInstrumentationRunner = "com.vamshi.field.HiltTestRunner"
     }
