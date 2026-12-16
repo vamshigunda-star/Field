@@ -6,9 +6,9 @@ authors:
   - family-names: Gunda
     given-names: Vamshi
     affiliation: Azim Premji University
-version: 1.0.3
+version: 1.0.6
 doi: 10.5281/zenodo.23208441
-date-released: 2026-11-26
+date-released: 2026-12-16
 license: MIT
 repository-code: "https://github.com/vamshigunda-star/Field"
 abstract: >-
