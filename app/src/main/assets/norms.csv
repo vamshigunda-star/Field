@@ -149,76 +149,6 @@ test_cooper_12_min_run,Default,MALE,60,69,2200,5000,90,Superior
 test_cooper_12_min_run,Default,FEMALE,60,69,0,1199,20,Needs Improvement
 test_cooper_12_min_run,Default,FEMALE,60,69,1200,1899,60,Healthy Fitness Zone
 test_cooper_12_min_run,Default,FEMALE,60,69,1900,5000,90,Superior
-test_waist_circumference,Default,MALE,20,29,0,79,60,Healthy Fitness Zone
-test_waist_circumference,Default,MALE,20,29,80,99,60,Healthy Fitness Zone
-test_waist_circumference,Default,MALE,20,29,100,120,20,Needs Improvement
-test_waist_circumference,Default,MALE,20,29,121,300,20,Needs Improvement
-test_waist_circumference,Default,FEMALE,20,29,0,69,60,Healthy Fitness Zone
-test_waist_circumference,Default,FEMALE,20,29,70,89,60,Healthy Fitness Zone
-test_waist_circumference,Default,FEMALE,20,29,90,109,20,Needs Improvement
-test_waist_circumference,Default,FEMALE,20,29,110,300,20,Needs Improvement
-test_waist_circumference,Default,MALE,30,39,0,79,60,Healthy Fitness Zone
-test_waist_circumference,Default,MALE,30,39,80,99,60,Healthy Fitness Zone
-test_waist_circumference,Default,MALE,30,39,100,120,20,Needs Improvement
-test_waist_circumference,Default,MALE,30,39,121,300,20,Needs Improvement
-test_waist_circumference,Default,FEMALE,30,39,0,69,60,Healthy Fitness Zone
-test_waist_circumference,Default,FEMALE,30,39,70,89,60,Healthy Fitness Zone
-test_waist_circumference,Default,FEMALE,30,39,90,109,20,Needs Improvement
-test_waist_circumference,Default,FEMALE,30,39,110,300,20,Needs Improvement
-test_waist_circumference,Default,MALE,40,49,0,79,60,Healthy Fitness Zone
-test_waist_circumference,Default,MALE,40,49,80,99,60,Healthy Fitness Zone
-test_waist_circumference,Default,MALE,40,49,100,120,20,Needs Improvement
-test_waist_circumference,Default,MALE,40,49,121,300,20,Needs Improvement
-test_waist_circumference,Default,FEMALE,40,49,0,69,60,Healthy Fitness Zone
-test_waist_circumference,Default,FEMALE,40,49,70,89,60,Healthy Fitness Zone
-test_waist_circumference,Default,FEMALE,40,49,90,109,20,Needs Improvement
-test_waist_circumference,Default,FEMALE,40,49,110,300,20,Needs Improvement
-test_waist_circumference,Default,MALE,50,59,0,79,60,Healthy Fitness Zone
-test_waist_circumference,Default,MALE,50,59,80,99,60,Healthy Fitness Zone
-test_waist_circumference,Default,MALE,50,59,100,120,20,Needs Improvement
-test_waist_circumference,Default,MALE,50,59,121,300,20,Needs Improvement
-test_waist_circumference,Default,FEMALE,50,59,0,69,60,Healthy Fitness Zone
-test_waist_circumference,Default,FEMALE,50,59,70,89,60,Healthy Fitness Zone
-test_waist_circumference,Default,FEMALE,50,59,90,109,20,Needs Improvement
-test_waist_circumference,Default,FEMALE,50,59,110,300,20,Needs Improvement
-test_waist_circumference,Default,MALE,60,69,0,79,60,Healthy Fitness Zone
-test_waist_circumference,Default,MALE,60,69,80,99,60,Healthy Fitness Zone
-test_waist_circumference,Default,MALE,60,69,100,120,20,Needs Improvement
-test_waist_circumference,Default,MALE,60,69,121,300,20,Needs Improvement
-test_waist_circumference,Default,FEMALE,60,69,0,69,60,Healthy Fitness Zone
-test_waist_circumference,Default,FEMALE,60,69,70,89,60,Healthy Fitness Zone
-test_waist_circumference,Default,FEMALE,60,69,90,109,20,Needs Improvement
-test_waist_circumference,Default,FEMALE,60,69,110,300,20,Needs Improvement
-test_bmi,Default,MALE,20,29,0,18.4,20,Needs Improvement
-test_bmi,Default,MALE,20,29,18.5,24.9,60,Healthy Fitness Zone
-test_bmi,Default,MALE,20,29,25,100,20,Needs Improvement
-test_bmi,Default,FEMALE,20,29,0,18.4,20,Needs Improvement
-test_bmi,Default,FEMALE,20,29,18.5,24.9,60,Healthy Fitness Zone
-test_bmi,Default,FEMALE,20,29,25,100,20,Needs Improvement
-test_bmi,Default,MALE,30,39,0,18.4,20,Needs Improvement
-test_bmi,Default,MALE,30,39,18.5,24.9,60,Healthy Fitness Zone
-test_bmi,Default,MALE,30,39,25,100,20,Needs Improvement
-test_bmi,Default,FEMALE,30,39,0,18.4,20,Needs Improvement
-test_bmi,Default,FEMALE,30,39,18.5,24.9,60,Healthy Fitness Zone
-test_bmi,Default,FEMALE,30,39,25,100,20,Needs Improvement
-test_bmi,Default,MALE,40,49,0,18.4,20,Needs Improvement
-test_bmi,Default,MALE,40,49,18.5,24.9,60,Healthy Fitness Zone
-test_bmi,Default,MALE,40,49,25,100,20,Needs Improvement
-test_bmi,Default,FEMALE,40,49,0,18.4,20,Needs Improvement
-test_bmi,Default,FEMALE,40,49,18.5,24.9,60,Healthy Fitness Zone
-test_bmi,Default,FEMALE,40,49,25,100,20,Needs Improvement
-test_bmi,Default,MALE,50,59,0,18.4,20,Needs Improvement
-test_bmi,Default,MALE,50,59,18.5,24.9,60,Healthy Fitness Zone
-test_bmi,Default,MALE,50,59,25,100,20,Needs Improvement
-test_bmi,Default,FEMALE,50,59,0,18.4,20,Needs Improvement
-test_bmi,Default,FEMALE,50,59,18.5,24.9,60,Healthy Fitness Zone
-test_bmi,Default,FEMALE,50,59,25,100,20,Needs Improvement
-test_bmi,Default,MALE,60,69,0,18.4,20,Needs Improvement
-test_bmi,Default,MALE,60,69,18.5,24.9,60,Healthy Fitness Zone
-test_bmi,Default,MALE,60,69,25,100,20,Needs Improvement
-test_bmi,Default,FEMALE,60,69,0,18.4,20,Needs Improvement
-test_bmi,Default,FEMALE,60,69,18.5,24.9,60,Healthy Fitness Zone
-test_bmi,Default,FEMALE,60,69,25,100,20,Needs Improvement
 test_rockport_walk,Default,MALE,20,29,0,41.6,20,Needs Improvement
 test_rockport_walk,Default,MALE,20,29,41.7,55.2,60,Healthy Fitness Zone
 test_rockport_walk,Default,MALE,20,29,55.3,80,90,Superior
@@ -249,16 +179,6 @@ test_rockport_walk,Default,MALE,60,69,45.4,80,90,Superior
 test_rockport_walk,Default,FEMALE,60,69,0,30.2,20,Needs Improvement
 test_rockport_walk,Default,FEMALE,60,69,30.3,39.6,60,Healthy Fitness Zone
 test_rockport_walk,Default,FEMALE,60,69,39.7,80,90,Superior
-test_waist_to_hip_ratio,Default,FEMALE,20,29,0,0.84,60,Healthy Fitness Zone
-test_waist_to_hip_ratio,Default,FEMALE,20,29,0.85,2,20,Needs Improvement
-test_waist_to_hip_ratio,Default,FEMALE,30,39,0,0.84,60,Healthy Fitness Zone
-test_waist_to_hip_ratio,Default,FEMALE,30,39,0.85,2,20,Needs Improvement
-test_waist_to_hip_ratio,Default,FEMALE,40,49,0,0.84,60,Healthy Fitness Zone
-test_waist_to_hip_ratio,Default,FEMALE,40,49,0.85,2,20,Needs Improvement
-test_waist_to_hip_ratio,Default,FEMALE,50,59,0,0.84,60,Healthy Fitness Zone
-test_waist_to_hip_ratio,Default,FEMALE,50,59,0.85,2,20,Needs Improvement
-test_waist_to_hip_ratio,Default,FEMALE,60,69,0,0.84,60,Healthy Fitness Zone
-test_waist_to_hip_ratio,Default,FEMALE,60,69,0.85,2,20,Needs Improvement
 test_bess,Default,FEMALE,20,29,0,12,20,Needs Improvement
 test_bess,Default,FEMALE,20,29,13,20,60,Healthy Fitness Zone
 test_bess,Default,FEMALE,20,29,21,30,90,Superior

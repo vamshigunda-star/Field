@@ -40,7 +40,8 @@ class SeedDataManager @Inject constructor(
         // v30: norms re-encoded so "Needs Improvement" carries a percentile below the Healthy
         // threshold (was 40, which classified as Healthy), top bracket extended to 115, and
         // duplicate legacy age bands removed from wall-sit and shoulder-flexibility.
-        private const val KEY_SEEDED_VERSION = "data_seeded_version_v34"
+        // v35: Body Composition (BMI, waist circumference, waist-to-hip) removed from the catalog.
+        private const val KEY_SEEDED_VERSION = "data_seeded_version_v35"
 
         // The catalog generation this build expects. Must match the value that
         // tools/build_prepackaged_db.py stamps into `catalog_metadata`, and must be bumped in
@@ -48,7 +49,7 @@ class SeedDataManager @Inject constructor(
         // direction only: a stamp that does not match simply falls through to the CSV import,
         // which is today's behaviour. A stamp that matches a catalog it should not would keep
         // a stale catalog, so bump the script whenever you bump this.
-        private const val CATALOG_VERSION = "v34"
+        private const val CATALOG_VERSION = "v35"
         private const val KEY_CATALOG_VERSION = "catalog_version"
 
         // One-shot, and deliberately NOT versioned like [KEY_SEEDED_VERSION]. The demo roster
@@ -58,6 +59,15 @@ class SeedDataManager @Inject constructor(
         // state of a coach who deliberately deleted the demo athletes.
         private const val KEY_DEMO_DATA_SEEDED = "demo_data_seeded"
         private const val SEED_SOURCE = "SEED"
+
+        // Catalog rows removed from the CSVs. Upserting can't remove them from an install that
+        // already has them, so the CSV import retires them explicitly (StandardsDao.retireSeedCatalog).
+        // v35: Body Composition. "Lower is better" made an underweight BMI read Superior, and its
+        // norms only covered adults, so it showed no percentile for anyone under 20.
+        // Keep ids here even after every install has moved past v35: the cleanup is idempotent,
+        // and a restored old database could bring them back.
+        private val RETIRED_TEST_IDS = listOf("test_bmi", "test_waist_circumference", "test_waist_to_hip_ratio")
+        private val RETIRED_CATEGORY_IDS = listOf("cat_body_composition")
     }
 
     suspend fun seedIfNeeded() {
@@ -198,6 +208,9 @@ class SeedDataManager @Inject constructor(
                         norms.map { it.toDomain() }
                     )
                     Log.d(TAG, "Successfully seeded ${categories.size} categories, ${tests.size} tests, and ${norms.size} norms")
+
+                    database.standardsDao().retireSeedCatalog(RETIRED_TEST_IDS, RETIRED_CATEGORY_IDS, System.currentTimeMillis())
+                    Log.d(TAG, "Retired seed catalog rows: ${RETIRED_TEST_IDS.size} tests, ${RETIRED_CATEGORY_IDS.size} categories")
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to seed standards catalog", e)
                 }

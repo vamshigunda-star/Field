@@ -83,8 +83,8 @@ class SeedNormsConsistencyTest {
     }
 
     /**
-     * Age ranges still outside [AgeBracket] belong to 11 adult-only tests whose source
-     * standards grade by decade (push-up, BMI, Cooper, Rockport, ...). Collapsing those into
+     * Age ranges still outside [AgeBracket] belong to 8 adult-only tests whose source
+     * standards grade by decade (push-up, curl-up, Cooper, Rockport, ...). Collapsing those into
      * the app's brackets would discard validated age-grading, so it is a data decision rather
      * than a code change. This test documents the remaining set instead of asserting on it;
      * turn it into an assertion once those tests are rebracketed.

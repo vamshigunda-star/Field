@@ -76,9 +76,6 @@ test_sound_signal_sprint,cat_reaction_time,Sound Signal Sprint,seconds,FALSE,Spr
 test_light_signal_sprint,cat_reaction_time,Light Signal Sprint,seconds,FALSE,Sprint immediately upon seeing a visual signal.,INDIVIDUAL,CHRONO,1,3,1.55,6,NORM_LOOKUP,,fs_UYn1ih2I,FALSE
 test_partner_point,cat_reaction_time,Partner Point Test,seconds,FALSE,React quickly to a partner's pointing direction.,INDIVIDUAL,CHRONO,1,3,1,6,NORM_LOOKUP,,JrhLuQOCrR8,FALSE
 test_choice_ball_catch,cat_reaction_time,Choice Ball Catch Test,reps,TRUE,Catch the correct ball based on a visual or verbal cue.,MANUAL_ENTRY,INCREMENTAL,1,2,0,20,NORM_LOOKUP,,Nl5rI-qEoaI,FALSE
-test_bmi,cat_body_composition,Body Mass Index (BMI),kg/m²,FALSE,Standard measure of body fat based on height and weight.,MANUAL_ENTRY,NUMERIC,,1,10,60,NORM_LOOKUP,,,FALSE
-test_waist_circumference,cat_body_composition,Waist Circumference,cm,FALSE,Measurement of waist circumference to assess abdominal adiposity and health risk.,MANUAL_ENTRY,NUMERIC,,1,40,200,NORM_LOOKUP,,,FALSE
-test_waist_to_hip_ratio,cat_body_composition,Waist-to-Hip Ratio,ratio,FALSE,Ratio of waist circumference to hip circumference evaluating fat distribution.,MANUAL_ENTRY,NUMERIC,,1,0.4,2,NORM_LOOKUP,,,FALSE
 test_bess,cat_balance,Balance Error Scoring System (BESS),errors,FALSE,Standardized clinical test evaluating static balance and postural stability via error counts.,MANUAL_ENTRY,INCREMENTAL,,1,0,60,NORM_LOOKUP,,,FALSE
 test_1_5_mile_run,cat_cardio,1.5 Mile Run,seconds,FALSE,Timed 1.5-mile run test assessing aerobic capacity and cardiovascular endurance.,INDIVIDUAL,CHRONO,8,1,300,2400,NORM_LOOKUP,,,FALSE
 test_handgrip,cat_muscular_strength,Handgrip Strength Test,kg,TRUE,Measurement of maximum isometric grip strength using a hand dynamometer.,MANUAL_ENTRY,NUMERIC,,3,5,120,NORM_LOOKUP,,,TRUE

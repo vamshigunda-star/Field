@@ -37,7 +37,7 @@ import org.robolectric.RobolectricTestRunner
  * Drives the whole shipped catalog through the group testing screen.
  *
  * This is the test whose absence made "sometimes when I select a specific test the app switches
- * off" impossible to chase: the code path is identical for all 83 tests and only the catalog row
+ * off" impossible to chase: the code path is identical for all 80 tests and only the catalog row
  * differs, so the defect is data-driven and a human tapping through cannot cover it. Here the
  * loop does it.
  *

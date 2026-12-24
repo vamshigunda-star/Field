@@ -4,7 +4,7 @@ import java.io.File
 
 /**
  * Loads the shipped catalog CSVs straight from the source tree, so tests that need the real
- * 83-test catalog stay plain JVM tests with no Android assets and no Room.
+ * 80-test catalog stay plain JVM tests with no Android assets and no Room.
  *
  * [rawRows] preserves the cells as strings because some tests need to see a malformed value
  * before [FitnessTestMapper][com.vamshi.field.data.mapper.standards.toDomain] silently defaults

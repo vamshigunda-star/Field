@@ -187,6 +187,35 @@ interface StandardsDao {
         }
     }
 
+    // --- RETIRING SEED CATALOG ROWS ---
+    // A catalog update upserts tests and categories and never removes them, so a test dropped
+    // from tests.csv would linger on every install that already had it. These remove one, under
+    // the same rule as the seeder: never touch a coach's data. A retired test with results is
+    // hidden (isDeleted) rather than deleted — test_results points at it with RESTRICT.
+
+    @Query("DELETE FROM fitness_tests WHERE id = :testId AND source = 'SEED'")
+    suspend fun deleteSeedTest(testId: String)
+
+    @Query("UPDATE fitness_tests SET isDeleted = 1, updatedAt = :now WHERE id = :testId AND source = 'SEED'")
+    suspend fun archiveSeedTest(testId: String, now: Long)
+
+    /** Only once no test of any source still points at it (fitness_tests.categoryId is RESTRICT). */
+    @Query(
+        "DELETE FROM test_categories WHERE id = :categoryId AND source = 'SEED' " +
+            "AND NOT EXISTS (SELECT 1 FROM fitness_tests WHERE categoryId = :categoryId)"
+    )
+    suspend fun deleteSeedCategoryIfEmpty(categoryId: String)
+
+    @Transaction
+    suspend fun retireSeedCatalog(testIds: Collection<String>, categoryIds: Collection<String>, now: Long) {
+        testIds.forEach { id ->
+            // norm_references cascade with the test; a kept (archived) test's seed norms were
+            // already dropped by replaceSeedNorms, since norms.csv no longer lists them.
+            if (countResultsForTest(id) == 0) deleteSeedTest(id) else archiveSeedTest(id, now)
+        }
+        categoryIds.forEach { deleteSeedCategoryIfEmpty(it) }
+    }
+
     // --- CATALOG STAMP ---
     // Null for any install that predates the prepackaged stamp, or whose database was built
     // by an older run of tools/build_prepackaged_db.py. Callers must treat null as "unknown,
