@@ -24,6 +24,11 @@ import com.vamshi.field.domain.repository.StandardsRepository
 import com.vamshi.field.domain.repository.TestingRepository
 import com.vamshi.field.domain.usecase.testing.AthleteRadarData
 import com.vamshi.field.domain.usecase.testing.GetAthleteRadarDataUseCase
+import com.vamshi.field.domain.usecase.testing.AthleteRadarTimeline
+import com.vamshi.field.domain.usecase.testing.GetAthleteRadarTimelineUseCase
+import com.vamshi.field.ui.athlete.RadarGhostMode
+import com.vamshi.field.ui.athlete.RadarTimelinePlayer
+import com.vamshi.field.ui.athlete.RadarTimelineState
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
 import com.vamshi.field.domain.model.people.Individual
@@ -42,6 +47,8 @@ data class ReportsHubUiState(
     val selectedAthleteId: String? = null,
     val athleteData: AthleteDashboardData? = null,
     val athleteRadarData: AthleteRadarData? = null,
+    /** Radar time-lapse for the selected athlete, same as on the athlete dashboard. */
+    val athleteRadarTimeline: RadarTimelineState = RadarTimelineState(),
     val isLoadingAthlete: Boolean = false,
     val selectedAthleteTestId: String? = null,
 
@@ -77,6 +84,9 @@ sealed interface ReportsHubAction {
     data object OnDismissInsight : ReportsHubAction
     data class OnSwitchSession(val sessionId: String) : ReportsHubAction
     data object DismissError : ReportsHubAction
+    data class OnTimelineScrub(val index: Int) : ReportsHubAction
+    data object OnTimelinePlayPause : ReportsHubAction
+    data class OnGhostModeChange(val mode: RadarGhostMode) : ReportsHubAction
     
     data class OnNavigateToAthleteDashboard(val athleteId: String) : ReportsHubAction
     data class OnStartQuickTest(val athleteId: String, val testIds: List<String>) : ReportsHubAction
@@ -97,6 +107,7 @@ class ReportsHubViewModel @Inject constructor(
     private val peopleRepository: PeopleRepository,
     private val standardsRepository: StandardsRepository,
     private val getAthleteRadarData: GetAthleteRadarDataUseCase,
+    private val getAthleteRadarTimeline: GetAthleteRadarTimelineUseCase,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -129,6 +140,12 @@ class ReportsHubViewModel @Inject constructor(
     }
 
     private var athleteJob: Job? = null
+
+    private val timelinePlayer = RadarTimelinePlayer(
+        scope = viewModelScope,
+        read = { _uiState.value.athleteRadarTimeline },
+        write = { transform -> _uiState.update { it.copy(athleteRadarTimeline = transform(it.athleteRadarTimeline)) } }
+    )
     private var eventJob: Job? = null
 
     init {
@@ -194,6 +211,10 @@ class ReportsHubViewModel @Inject constructor(
                 }
             }
             ReportsHubAction.DismissError -> _uiState.update { it.copy(errorMessage = null) }
+            is ReportsHubAction.OnTimelineScrub -> timelinePlayer.update { it.scrubTo(action.index) }
+            ReportsHubAction.OnTimelinePlayPause ->
+                timelinePlayer.update { if (it.isPlaying) it.pause() else it.play() }
+            is ReportsHubAction.OnGhostModeChange -> timelinePlayer.update { it.withGhostMode(action.mode) }
             ReportsHubAction.ExportAthleteCsv -> exportAthleteResults()
             ReportsHubAction.ExportEventCsv -> exportEventResults()
             ReportsHubAction.RequestDeleteEvent -> _uiState.update { it.copy(showDeleteDialog = true) }
@@ -207,6 +228,7 @@ class ReportsHubViewModel @Inject constructor(
     private data class CachedAthleteReport(
         val athleteData: AthleteDashboardData,
         val radarData: AthleteRadarData?,
+        val timeline: AthleteRadarTimeline?,
         val testId: String?
     )
 
@@ -234,12 +256,16 @@ class ReportsHubViewModel @Inject constructor(
     private fun loadAthlete(id: String) {
         athleteJob?.cancel()
         val cached = athleteCache[id]
+        // Another athlete starts at their latest session, not paused mid-way through the last
+        // athlete's history. The ghost choice is the coach's, so it carries over.
+        val freshTimeline = RadarTimelineState(ghostMode = _uiState.value.athleteRadarTimeline.ghostMode)
         if (cached != null) {
             _uiState.update {
                 it.copy(
                     selectedAthleteId = id,
                     athleteData = cached.athleteData,
                     athleteRadarData = cached.radarData,
+                    athleteRadarTimeline = freshTimeline.withTimeline(cached.timeline),
                     selectedAthleteTestId = cached.testId,
                     isLoadingAthlete = false
                 )
@@ -248,10 +274,12 @@ class ReportsHubViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     selectedAthleteId = id,
+                    athleteRadarTimeline = freshTimeline,
                     isLoadingAthlete = true
                 )
             }
         }
+        timelinePlayer.sync()
 
         athleteJob = viewModelScope.launch {
             reports.observeAthleteDashboard(id, null)
@@ -262,6 +290,7 @@ class ReportsHubViewModel @Inject constructor(
                         // before collect, so a re-emission after a result was added or deleted
                         // got the radar from when the tab first opened.
                         val radar = try { getAthleteRadarData(id) } catch (_: Exception) { null }
+                        val timeline = try { getAthleteRadarTimeline(id) } catch (_: Exception) { null }
                         val initialTestId = data.tiles.firstOrNull()?.test?.id
                         _uiState.update { state ->
                             val validTestId = if (state.selectedAthleteTestId != null && data.tiles.any { it.test.id == state.selectedAthleteTestId }) {
@@ -269,16 +298,24 @@ class ReportsHubViewModel @Inject constructor(
                             } else {
                                 initialTestId
                             }
-                            athleteCache[id] = CachedAthleteReport(data, radar, validTestId)
+                            athleteCache[id] = CachedAthleteReport(data, radar, timeline, validTestId)
                             state.copy(
                                 athleteData = data,
                                 athleteRadarData = radar,
+                                athleteRadarTimeline = state.athleteRadarTimeline.withTimeline(timeline),
                                 isLoadingAthlete = false,
                                 selectedAthleteTestId = validTestId
                             )
                         }
                     } else {
-                        _uiState.update { it.copy(athleteData = null, athleteRadarData = null, isLoadingAthlete = false) }
+                        _uiState.update {
+                            it.copy(
+                                athleteData = null,
+                                athleteRadarData = null,
+                                athleteRadarTimeline = it.athleteRadarTimeline.withTimeline(null),
+                                isLoadingAthlete = false
+                            )
+                        }
                     }
                 }
         }

@@ -271,13 +271,15 @@ fun AthleteBody(
 
         item {
             CategoryRadarCard(
-                radarData = uiState.radarData,
+                radarData = uiState.displayedRadar,
                 hasResults = data.tiles.isNotEmpty(),
                 onCategoryClick = { categoryId ->
                     // Resolved on tap, not during composition.
                     val ids = data.outstandingTests.filter { it.categoryId == categoryId }.map { it.id }
                     if (ids.isNotEmpty()) onAction(AthleteDashboardAction.OnStartQuickTest(ids))
-                }
+                },
+                timeline = uiState.radarTimeline,
+                onTimelineAction = onAction
             )
         }
 
@@ -635,15 +637,34 @@ fun MissingTestsCard(tests: List<FitnessTest>, onTestClick: (String) -> Unit, on
 fun CategoryRadarCard(
     radarData: AthleteRadarData?,
     hasResults: Boolean,
-    onCategoryClick: ((categoryId: String) -> Unit)? = null
+    onCategoryClick: ((categoryId: String) -> Unit)? = null,
+    timeline: RadarTimelineState = RadarTimelineState(),
+    onTimelineAction: (AthleteDashboardAction) -> Unit = {}
 ) {
     val hasAxes = radarData != null && radarData.axisScores.size >= 3 && radarData.axisScores.any { it.testCount > 0 }
     
     if (hasAxes && radarData != null) {
+        val frame = timeline.current?.takeIf { timeline.hasHistory }
         RadarChart(
             data = radarData,
             modifier = Modifier.fillMaxWidth(),
-            onCategoryClick = onCategoryClick
+            onCategoryClick = onCategoryClick,
+            ghost = timeline.ghost?.radarData,
+            // Rings mark what changed only while looking back or playing; on the resting live
+            // view they would just be noise.
+            highlightedCategoryIds = if (frame != null && (timeline.isPlaying || !timeline.isAtLatest))
+                frame.updatedCategoryIds else emptySet(),
+            frameLabel = frame?.let { listOfNotNull(it.dateLabel, it.sessionLabel).joinToString(", ") },
+            timelineControls = if (frame == null) null else {
+                {
+                    RadarTimelineControls(
+                        state = timeline,
+                        onScrub = { onTimelineAction(AthleteDashboardAction.OnTimelineScrub(it)) },
+                        onPlayPause = { onTimelineAction(AthleteDashboardAction.OnTimelinePlayPause) },
+                        onGhostModeChange = { onTimelineAction(AthleteDashboardAction.OnGhostModeChange(it)) }
+                    )
+                }
+            }
         )
     } else {
         Card(

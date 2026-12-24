@@ -64,10 +64,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.vamshi.field.ui.theme.FieldMotion
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vamshi.field.domain.usecase.testing.AthleteRadarData
+import com.vamshi.field.domain.usecase.testing.RadarAxisScore
 import com.vamshi.field.ui.theme.AquaCyan
 import com.vamshi.field.ui.theme.ElectricBlue
 import com.vamshi.field.ui.theme.PerformanceGreenText
@@ -100,12 +105,22 @@ import androidx.compose.material3.LocalTextStyle
  * - Breathing glow effect for top strength vertex.
  * - Angle-aware perimeter typography & category visual integration.
  * - Polished Bento summary footer with quick strength/focus breakdown.
+ *
+ * Time-lapse: when [data] changes for the same athlete, each spoke springs from its old value to
+ * its new one, so stepping through sessions morphs the web instead of replaying the entrance.
+ * [ghost] is drawn underneath as a dashed neutral outline (never a zone colour: it is a
+ * comparison, not a grade), [highlightedCategoryIds] rings the spokes re-tested in the frame
+ * shown, [frameLabel] names the frame for TalkBack, and [timelineControls] sits under the chart.
  */
 @Composable
 fun RadarChart(
     data: AthleteRadarData,
     modifier: Modifier = Modifier,
-    onCategoryClick: ((categoryId: String) -> Unit)? = null
+    onCategoryClick: ((categoryId: String) -> Unit)? = null,
+    ghost: AthleteRadarData? = null,
+    highlightedCategoryIds: Set<String> = emptySet(),
+    frameLabel: String? = null,
+    timelineControls: (@Composable () -> Unit)? = null
 ) {
     val scores = data.axisScores
     if (scores.size < 3) return
@@ -144,14 +159,39 @@ fun RadarChart(
     // Interactive Selection State
     var selectedIndex by remember(data.individualId) { mutableStateOf<Int?>(null) }
 
-    // Fluid Entrance Animation
+    // Fluid Entrance Animation — once per athlete. It used to replay on every score change,
+    // which would collapse the web to the centre on each time-lapse frame.
     val animProgress = remember(data.individualId) { Animatable(0f) }
-    LaunchedEffect(data.individualId, scores) {
-        animProgress.snapTo(0f)
+    LaunchedEffect(data.individualId) {
         animProgress.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing)
         )
+    }
+
+    // Per-spoke morph: each axis springs to its new value. An untested axis targets 0, so a
+    // spoke scored for the first time grows out of the centre, and one that loses its score
+    // (scrubbing back) shrinks in before it leaves the outline.
+    fun target(score: RadarAxisScore) =
+        if (score.testCount > 0) score.normalizedScore else 0f
+    val axisValues = remember(data.individualId, scores.size) {
+        scores.map { Animatable(target(it)) }
+    }
+    LaunchedEffect(scores) {
+        scores.forEachIndexed { i, score ->
+            // defaultSpatial, not slow: playback steps every ~200 ms, and a slow spring trailed
+            // so far behind that the web was still catching up after the last session.
+            launch { axisValues[i].animateTo(target(score), FieldMotion.defaultSpatial()) }
+        }
+    }
+
+    // TalkBack: the canvas is otherwise silent. One sentence per frame.
+    val chartDescription = remember(scores, frameLabel) {
+        val parts = scores.joinToString(", ") { s ->
+            if (s.testCount > 0) "${s.label} ${ordinal((s.normalizedScore * 100).roundToInt())} percentile"
+            else "${s.label} not tested"
+        }
+        listOfNotNull("Skill matrix", frameLabel).joinToString(", ") + ": " + parts
     }
 
     // Breathing Pulse for Top Strength Marker
@@ -294,6 +334,7 @@ fun RadarChart(
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
+                        .semantics { contentDescription = chartDescription }
                         .pointerInput(scores, data.individualId) {
                             detectTapGestures { tapOffset ->
                                 val n = scores.size
@@ -463,16 +504,44 @@ fun RadarChart(
                         )
                     }
 
-                    // C. Data Area Geometry & Gradient Fill (tested axes only)
                     val currentProgress = animProgress.value
-                    if (currentProgress > 0.005f && testedIndices.isNotEmpty()) {
+
+                    // B2. Ghost: an earlier session as a dashed neutral outline under the web.
+                    if (ghost != null && ghost.axisScores.size == n && currentProgress > 0.005f) {
+                        val ghostIndices = ghost.axisScores.indices.filter { ghost.axisScores[it].testCount > 0 }
+                        fun ghostVertex(index: Int): Offset =
+                            point(index, maxOf(ghost.axisScores[index].normalizedScore * currentProgress, 0.03f))
+                        val ghostColor = secondaryText.copy(alpha = 0.75f)
+                        val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                        if (ghostIndices.size >= 2) {
+                            val ghostPath = Path()
+                            ghostIndices.forEachIndexed { k, index ->
+                                val p = ghostVertex(index)
+                                if (k == 0) ghostPath.moveTo(p.x, p.y) else ghostPath.lineTo(p.x, p.y)
+                            }
+                            if (ghostIndices.size >= 3) ghostPath.close()
+                            drawPath(
+                                path = ghostPath,
+                                color = ghostColor,
+                                style = Stroke(width = 1.8.dp.toPx(), pathEffect = dash)
+                            )
+                        }
+                        ghostIndices.forEach { index ->
+                            drawCircle(color = ghostColor, radius = 2.5.dp.toPx(), center = ghostVertex(index))
+                        }
+                    }
+
+                    // C. Data Area Geometry & Gradient Fill (tested axes, plus any still shrinking)
+                    val drawnIndices = (0 until n).filter { scores[it].testCount > 0 || axisValues[it].value > 0.02f }
+                    fun shown(index: Int): Float = axisValues[index].value.coerceIn(0f, 1f)
+                    if (currentProgress > 0.005f && drawnIndices.isNotEmpty()) {
                         fun vertex(index: Int): Offset =
-                            point(index, maxOf(scores[index].normalizedScore * currentProgress, 0.03f))
+                            point(index, maxOf(shown(index) * currentProgress, 0.03f))
 
                         // An area needs three vertices; with fewer there is only an outline.
-                        if (testedIndices.size >= 3) {
+                        if (drawnIndices.size >= 3) {
                             val dataPath = Path()
-                            testedIndices.forEachIndexed { k, index ->
+                            drawnIndices.forEachIndexed { k, index ->
                                 val p = vertex(index)
                                 if (k == 0) dataPath.moveTo(p.x, p.y) else dataPath.lineTo(p.x, p.y)
                             }
@@ -497,19 +566,24 @@ fun RadarChart(
                         // D. Multi-Segment Gradient Data Outline, joining consecutive tested axes.
                         // Two tested axes give one segment, not a closed there-and-back loop.
                         val segmentCount = when {
-                            testedIndices.size >= 3 -> testedIndices.size
-                            testedIndices.size == 2 -> 1
+                            drawnIndices.size >= 3 -> drawnIndices.size
+                            drawnIndices.size == 2 -> 1
                             else -> 0
                         }
                         for (k in 0 until segmentCount) {
-                            val index = testedIndices[k]
-                            val nextIndex = testedIndices[(k + 1) % testedIndices.size]
+                            val index = drawnIndices[k]
+                            val nextIndex = drawnIndices[(k + 1) % drawnIndices.size]
                             val p1 = vertex(index)
                             val p2 = vertex(nextIndex)
 
                             val dist = sqrt((p1.x - p2.x) * (p1.x - p2.x) + (p1.y - p2.y) * (p1.y - p2.y))
-                            val c1 = performanceColor(scores[index].normalizedScore, green, yellow, red)
-                            val c2 = performanceColor(scores[nextIndex].normalizedScore, green, yellow, red)
+                            // Colour follows the value on screen, so a spoke crossing a zone
+                            // boundary mid-morph changes colour as it crosses.
+                            fun segmentColor(i: Int) =
+                                if (scores[i].testCount > 0) performanceColor(shown(i), green, yellow, red)
+                                else secondaryText.copy(alpha = 0.6f)
+                            val c1 = segmentColor(index)
+                            val c2 = segmentColor(nextIndex)
 
                             if (dist > 1.5f) {
                                 drawLine(
@@ -539,13 +613,23 @@ fun RadarChart(
                     scores.forEachIndexed { index, score ->
                         // Untested axes keep their spoke and "—" label but get no vertex.
                         if (score.testCount <= 0) return@forEachIndexed
-                        val v = maxOf(score.normalizedScore * currentProgress, 0.03f)
+                        val v = maxOf(shown(index) * currentProgress, 0.03f)
                         val p = point(index, v)
                         val isSelected = selectedIndex == index
                         // Strongest/focus are marked by the halo's shape, never by its colour:
                         // the colour is always the zone, so a 79th-percentile best area stays
                         // Yellow here exactly as it does on the reports.
-                        val zoneColor = performanceColor(score.normalizedScore, green, yellow, red)
+                        val zoneColor = performanceColor(shown(index), green, yellow, red)
+
+                        // Re-tested in the session shown: a thin primary ring, not a zone colour.
+                        if (score.categoryId != null && score.categoryId in highlightedCategoryIds) {
+                            drawCircle(
+                                color = primaryColor,
+                                radius = 9.dp.toPx(),
+                                center = p,
+                                style = Stroke(width = 1.6.dp.toPx())
+                            )
+                        }
 
                         when {
                             index == strongestIndex -> {
@@ -649,6 +733,11 @@ fun RadarChart(
                         )
                     }
                 }
+            }
+
+            if (timelineControls != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                timelineControls()
             }
 
             Spacer(modifier = Modifier.height(8.dp))

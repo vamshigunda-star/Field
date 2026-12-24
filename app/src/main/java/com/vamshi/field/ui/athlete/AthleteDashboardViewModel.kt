@@ -13,6 +13,7 @@ import com.vamshi.field.domain.repository.TestingRepository
 import com.vamshi.field.domain.usecase.reports.ObserveAthleteDashboardUseCase
 import com.vamshi.field.domain.usecase.testing.AthleteRadarData
 import com.vamshi.field.domain.usecase.testing.GetAthleteRadarDataUseCase
+import com.vamshi.field.domain.usecase.testing.GetAthleteRadarTimelineUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -32,8 +33,14 @@ data class AthleteDashboardUiState(
     val radarData: AthleteRadarData? = null,
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
-    val isExporting: Boolean = false
-)
+    val isExporting: Boolean = false,
+    /** The radar time-lapse: one carry-forward snapshot per session, plus playback position. */
+    val radarTimeline: RadarTimelineState = RadarTimelineState()
+) {
+    /** What the radar draws: the session being viewed, or the live radar when there's no history. */
+    val displayedRadar: AthleteRadarData?
+        get() = radarTimeline.current?.radarData?.takeIf { radarTimeline.hasHistory } ?: radarData
+}
 
 sealed interface AthleteDashboardAction {
     data class OnNavigateToTest(val testId: String) : AthleteDashboardAction
@@ -41,6 +48,9 @@ sealed interface AthleteDashboardAction {
     data object OnNavigateBack : AthleteDashboardAction
     data object OnExportCsv : AthleteDashboardAction
     data object OnDismissError : AthleteDashboardAction
+    data class OnTimelineScrub(val index: Int) : AthleteDashboardAction
+    data object OnTimelinePlayPause : AthleteDashboardAction
+    data class OnGhostModeChange(val mode: RadarGhostMode) : AthleteDashboardAction
 }
 
 @HiltViewModel
@@ -49,7 +59,8 @@ class AthleteDashboardViewModel @Inject constructor(
     private val observeAthleteDashboard: ObserveAthleteDashboardUseCase,
     private val testingRepository: TestingRepository,
     private val standardsRepository: StandardsRepository,
-    private val getAthleteRadarData: GetAthleteRadarDataUseCase
+    private val getAthleteRadarData: GetAthleteRadarDataUseCase,
+    private val getAthleteRadarTimeline: GetAthleteRadarTimelineUseCase
 ) : ViewModel() {
 
     var athleteId: String = ""
@@ -61,6 +72,11 @@ class AthleteDashboardViewModel @Inject constructor(
     val uiState: StateFlow<AthleteDashboardUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private val player = RadarTimelinePlayer(
+        scope = viewModelScope,
+        read = { _uiState.value.radarTimeline },
+        write = { transform -> _uiState.update { it.copy(radarTimeline = transform(it.radarTimeline)) } }
+    )
 
     fun loadDashboard(athleteId: String, contextSessionId: String? = null) {
         this.athleteId = athleteId
@@ -79,10 +95,33 @@ class AthleteDashboardViewModel @Inject constructor(
                                 null
                             }
                         }
+                        val timelineDeferred = async {
+                            try {
+                                getAthleteRadarTimeline(athleteId)
+                            } catch (e: Exception) {
+                                Log.e("AthleteDashboardVM", "Failed to fetch radar timeline", e)
+                                null
+                            }
+                        }
                         val radar = radarDeferred.await()
-                        _uiState.update { it.copy(data = d, radarData = radar, isLoading = false) }
+                        val timeline = timelineDeferred.await()
+                        _uiState.update {
+                            it.copy(
+                                data = d,
+                                radarData = radar,
+                                radarTimeline = it.radarTimeline.withTimeline(timeline),
+                                isLoading = false
+                            )
+                        }
                     } else {
-                        _uiState.update { it.copy(data = null, radarData = null, isLoading = false) }
+                        _uiState.update {
+                            it.copy(
+                                data = null,
+                                radarData = null,
+                                radarTimeline = it.radarTimeline.withTimeline(null),
+                                isLoading = false
+                            )
+                        }
                     }
                 }
         }
@@ -92,6 +131,12 @@ class AthleteDashboardViewModel @Inject constructor(
         when (action) {
             AthleteDashboardAction.OnDismissError -> _uiState.update { it.copy(errorMessage = null) }
             AthleteDashboardAction.OnExportCsv -> exportResults()
+            is AthleteDashboardAction.OnTimelineScrub ->
+                player.update { it.scrubTo(action.index) }
+            AthleteDashboardAction.OnTimelinePlayPause ->
+                player.update { if (it.isPlaying) it.pause() else it.play() }
+            is AthleteDashboardAction.OnGhostModeChange ->
+                player.update { it.withGhostMode(action.mode) }
             else -> Unit
         }
     }

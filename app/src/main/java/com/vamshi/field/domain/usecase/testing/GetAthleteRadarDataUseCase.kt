@@ -4,7 +4,6 @@ import com.vamshi.field.domain.logging.AppLogger
 import com.vamshi.field.domain.logging.NoOpAppLogger
 import com.vamshi.field.domain.model.reports.latestPerAthleteAndTest
 import com.vamshi.field.domain.model.reports.toReadings
-import com.vamshi.field.domain.model.standards.FitnessTest
 import com.vamshi.field.domain.model.standards.RadarAxis
 import com.vamshi.field.domain.repository.StandardsRepository
 import com.vamshi.field.domain.repository.TestingRepository
@@ -65,63 +64,11 @@ class GetAthleteRadarDataUseCase @Inject constructor(
      */
     suspend operator fun invoke(individualId: String): AthleteRadarData = withContext(Dispatchers.IO) {
         val allResults = testingRepository.getAllResultsForIndividual(individualId).first()
-
-        val categories = standardsRepository.getAllCategories().first().sortedBy { it.sortOrder }
-        // getAllTests() hides archived tests; their results still belong on the radar, so
-        // resolve any id it misses through getTestById, which doesn't filter archived rows.
-        val testMap: Map<String, FitnessTest> = standardsRepository.getAllTests().first()
-            .associateBy { it.id }
-            .let { live ->
-                val missing = allResults.map { it.testId }.distinct().filterNot { it in live }
-                live + missing.mapNotNull { id -> standardsRepository.getTestById(id)?.let { id to it } }
-            }
-        val latestResults = allResults
-            .toReadings { testMap[it]?.readingRules }
+        val catalog = loadRadarCatalog(standardsRepository, allResults)
+        val latestHeadlines = allResults
+            .toReadings { catalog.testMap[it]?.readingRules }
             .latestPerAthleteAndTest()
             .map { it.headline }
-        val categoryMap = categories.associateBy { it.id }
-        
-        val testsByCategory = mutableMapOf<String, MutableList<Int>>()
-
-        for (result in latestResults) {
-            val test = testMap[result.testId]
-            if (test == null) {
-                logger.warn("GetAthleteRadarData", "Test not found: ${result.testId}")
-                continue
-            }
-            val percentile = result.percentile
-            if (percentile == null) {
-                // Result exists but no norm matched — don't penalise the average.
-                continue
-            }
-            // Check if test belongs to a known category
-            val category = categoryMap[test.categoryId]
-            if (category != null) {
-                testsByCategory.getOrPut(category.id) { mutableListOf() }.add(percentile)
-            } else {
-                // Fallback: use the raw categoryId from test
-                testsByCategory.getOrPut(test.categoryId) { mutableListOf() }.add(percentile)
-            }
-        }
-
-        val axisScores = categories.map { category ->
-            val percentiles = testsByCategory[category.id].orEmpty()
-            val score = if (percentiles.isEmpty()) 0f
-                        else (percentiles.average().toFloat() / 100f).coerceIn(0f, 1f)
-            
-            val axis = category.radarAxis ?: RadarAxis.STRENGTH
-            RadarAxisScore(
-                axis = axis,
-                normalizedScore = score,
-                testCount = percentiles.size,
-                label = category.name,
-                categoryId = category.id
-            )
-        }
-
-        AthleteRadarData(
-            individualId = individualId,
-            axisScores = axisScores
-        )
+        catalog.aggregate(individualId, latestHeadlines, logger)
     }
 }

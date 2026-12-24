@@ -318,6 +318,7 @@ private fun AthleteProfileTab(
             val athleteState = AthleteDashboardUiState(
                 data = uiState.athleteData,
                 radarData = uiState.athleteRadarData,
+                radarTimeline = uiState.athleteRadarTimeline,
                 isLoading = false,
                 errorMessage = uiState.errorMessage,
                 isExporting = uiState.isExporting
@@ -342,6 +343,15 @@ private fun AthleteProfileTab(
                             }
                             is com.vamshi.field.ui.athlete.AthleteDashboardAction.OnDismissError -> {
                                 onAction(ReportsHubAction.DismissError)
+                            }
+                            is com.vamshi.field.ui.athlete.AthleteDashboardAction.OnTimelineScrub -> {
+                                onAction(ReportsHubAction.OnTimelineScrub(action.index))
+                            }
+                            is com.vamshi.field.ui.athlete.AthleteDashboardAction.OnTimelinePlayPause -> {
+                                onAction(ReportsHubAction.OnTimelinePlayPause)
+                            }
+                            is com.vamshi.field.ui.athlete.AthleteDashboardAction.OnGhostModeChange -> {
+                                onAction(ReportsHubAction.OnGhostModeChange(action.mode))
                             }
                             else -> {}
                         }
