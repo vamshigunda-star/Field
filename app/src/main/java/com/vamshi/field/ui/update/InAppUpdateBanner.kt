@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,8 +34,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.vamshi.field.ui.theme.PerformanceGreen
+import com.vamshi.field.ui.theme.PerformanceGreenDark
+import com.vamshi.field.ui.theme.PerformanceGreenText
+import com.vamshi.field.ui.theme.PerformanceGreenTextDark
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.google.android.play.core.appupdate.AppUpdateInfo
@@ -200,14 +207,24 @@ private fun UpdateBannerContent(
 ) {
     if (state == UpdateBannerState.Hidden) return
 
+    // Green, not the theme's orange secondary: in dark mode that container is a brown-red
+    // that read as an error. Reuses Field's existing greens rather than adding a new shade.
+    val dark = isSystemInDarkTheme()
+    val background = if (dark) PerformanceGreenDark else PerformanceGreen
+    val foreground = if (dark) PerformanceGreenTextDark else PerformanceGreenText
+    val buttonColors = ButtonDefaults.buttonColors(
+        containerColor = foreground,
+        contentColor = if (dark) PerformanceGreenDark else Color.White
+    )
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 560.dp)
             .padding(horizontal = 16.dp, vertical = 4.dp),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        color = background,
+        contentColor = foreground,
         tonalElevation = 2.dp
     ) {
         Column(
@@ -231,18 +248,31 @@ private fun UpdateBannerContent(
                 )
                 when (state) {
                     UpdateBannerState.Available -> {
-                        TextButton(onClick = onLater) { Text("Later") }
-                        Button(onClick = onUpdate) { Text("Update") }
+                        TextButton(
+                            onClick = onLater,
+                            colors = ButtonDefaults.textButtonColors(contentColor = foreground)
+                        ) { Text("Later") }
+                        Button(onClick = onUpdate, colors = buttonColors) { Text("Update") }
                     }
-                    UpdateBannerState.ReadyToInstall -> Button(onClick = onRestart) { Text("Restart") }
+                    UpdateBannerState.ReadyToInstall ->
+                        Button(onClick = onRestart, colors = buttonColors) { Text("Restart") }
                     else -> Unit
                 }
             }
             if (state is UpdateBannerState.Downloading) {
                 if (state.progress != null) {
-                    LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        progress = { state.progress },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = foreground,
+                        trackColor = foreground.copy(alpha = 0.24f)
+                    )
                 } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = foreground,
+                        trackColor = foreground.copy(alpha = 0.24f)
+                    )
                 }
             }
         }
