@@ -110,9 +110,21 @@ fun SettingsContent(
             .authorize(driveAuthorizationRequest(account))
             .addOnSuccessListener { result ->
                 if (result.hasResolution()) {
-                    authorizationLauncher.launch(
-                        IntentSenderRequest.Builder(result.pendingIntent!!.intentSender).build()
-                    )
+                    // Google answers asynchronously. If the coach left Settings (or rotated the
+                    // phone) before it did, this launcher is already unregistered and launch()
+                    // throws — a Play-reported crash on 1.0.5. Ask them to try again instead.
+                    try {
+                        authorizationLauncher.launch(
+                            IntentSenderRequest.Builder(result.pendingIntent!!.intentSender).build()
+                        )
+                    } catch (e: IllegalStateException) {
+                        Log.w("DriveAuth", "Consent launcher no longer registered", e)
+                        onAction(
+                            SettingsAction.ConnectDriveError(
+                                "Google sign-in was interrupted. Please tap Connect Google Drive again."
+                            )
+                        )
+                    }
                 } else {
                     scope.launch {
                         val token = result.accessToken
