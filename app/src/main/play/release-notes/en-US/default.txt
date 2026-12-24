@@ -1,1 +1,1 @@
-The update bar is now green, to match the rest of Field. Fixed a rare crash when leaving Settings while connecting Google Drive: Field now asks you to tap Connect Google Drive again.
+New: play an athlete's Skill Matrix as a time-lapse across their sessions, with an optional ghost of their first or previous session. Record left and right scores for one-sided tests; Field flags the weaker side. Start testing straight from the Tests Library. Grid scores show a shape as well as a colour, and buttons, contrast and focus are easier to use outdoors.
