@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.vamshi.field.domain.model.testing.EventDate
+import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 
@@ -34,6 +36,14 @@ data class CreateEventUiState(
     val expandedCategoryId: String? = null, // accordion: id of the single open category section, null = all collapsed
     val selectedTestIds: Set<String> = emptySet(),
     val eventName: String = "",
+    /**
+     * The day the tests took place, as an instant (stored as TestingEvent.date). Starts as now;
+     * the coach can pick an earlier day to enter scores from a session held on another date.
+     */
+    val eventDate: Long = System.currentTimeMillis(),
+    /** True until the coach picks a day other than today; Start then stamps the real now. */
+    val isEventDateToday: Boolean = true,
+    val isDatePickerOpen: Boolean = false,
     val isSavePresetDialogOpen: Boolean = false,
     val pendingPresetName: String = "",
     val isLoading: Boolean = true,
@@ -95,6 +105,10 @@ sealed interface CreateEventAction {
     /** Tapping the collapsed summary bar: close the open category so the full fields return. */
     data object CollapseCategories : CreateEventAction
     data object JumpConsumed : CreateEventAction
+    data object OpenDatePicker : CreateEventAction
+    data object DismissDatePicker : CreateEventAction
+    /** Raw DatePicker value (UTC midnight of the chosen day). The ViewModel converts it. */
+    data class SelectEventDate(val pickerUtcMillis: Long) : CreateEventAction
 }
 
 @HiltViewModel
@@ -106,6 +120,10 @@ class CreateEventViewModel @Inject constructor(
     private val customPresetsStore: CustomPresetsStore,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
+
+    /** Overridable for tests; the app always uses the device clock and zone. */
+    internal var clock: () -> Long = System::currentTimeMillis
+    internal var zoneId: ZoneId = ZoneId.systemDefault()
 
     private val _uiState = MutableStateFlow(CreateEventUiState())
     val uiState: StateFlow<CreateEventUiState> = _uiState.asStateFlow()
@@ -208,7 +226,23 @@ class CreateEventViewModel @Inject constructor(
             CreateEventAction.NavigateBack -> Unit
             CreateEventAction.CollapseCategories -> _uiState.update { it.copy(expandedCategoryId = null) }
             CreateEventAction.JumpConsumed -> _uiState.update { it.copy(jumpTo = null) }
+            CreateEventAction.OpenDatePicker -> _uiState.update { it.copy(isDatePickerOpen = true) }
+            CreateEventAction.DismissDatePicker -> _uiState.update { it.copy(isDatePickerOpen = false) }
+            is CreateEventAction.SelectEventDate -> selectEventDate(action.pickerUtcMillis)
         }
+    }
+
+    private fun selectEventDate(pickerUtcMillis: Long) {
+        val now = clock()
+        val today = EventDate.localDay(now, zoneId)
+        val picked = EventDate.pickerDay(pickerUtcMillis)
+        // The picker blocks future days; clamp anyway so a stray value can't create one.
+        val isToday = !picked.isBefore(today)
+        // Another day keeps the current time of day, so events created on the same day stay in
+        // creation order and nothing lands at midnight ahead of that day's real sessions.
+        val date = if (isToday) now
+        else EventDate.fromPicker(pickerUtcMillis, EventDate.localTime(now, zoneId), zoneId)
+        _uiState.update { it.copy(eventDate = date, isEventDateToday = isToday, isDatePickerOpen = false) }
     }
 
     private fun buildPresets(categories: List<TestCategory>, tests: List<FitnessTest>): List<TestPreset> {
@@ -284,7 +318,8 @@ class CreateEventViewModel @Inject constructor(
         viewModelScope.launch {
             val result = createEventUseCase(
                 name = state.eventName,
-                date = System.currentTimeMillis(),
+                // Today means the moment Start was tapped, not when the screen opened.
+                date = if (state.isEventDateToday) clock() else state.eventDate,
                 groupId = groupId,
                 testIds = state.selectedTestIds.toList()
             )

@@ -44,10 +44,19 @@ data class TestReading(
     /** Single-score tests, and pre-v18 rows of bilateral tests. */
     val unsided: SideScore? = null,
     /** Null unless both sides were recorded in this event. */
-    val asymmetry: Asymmetry? = null
+    val asymmetry: Asymmetry? = null,
+    /**
+     * The date of the testing event this reading belongs to, when the caller supplied it.
+     * An event can be backdated, so its scores may be typed in days after the tests happened.
+     */
+    val eventDate: Long? = null
 ) {
-    /** When this reading happened: its newest trial. Orders readings across events. */
-    val recordedAt: Long get() = allTrials.maxOf { it.createdAt }
+    /**
+     * When this reading happened, ordering readings across events: the event's date, falling
+     * back to its newest trial's save time. Trial `createdAt` is when a score was typed in, which
+     * for a backdated event is later than the tests — ordering by it put that session last.
+     */
+    val recordedAt: Long get() = eventDate ?: allTrials.maxOf { it.createdAt }
 
     val allTrials: List<TestResult>
         get() = listOfNotNull(left, right, unsided).flatMap { it.trials }.sortedBy { it.createdAt }
@@ -177,11 +186,18 @@ fun ReadingRules.readingOf(rows: List<TestResult>): TestReading? {
  * Groups [this] into one [TestReading] per athlete × test × event, oldest first.
  * [rulesFor] supplies each test's direction and range; a test it can't resolve is treated as
  * higher-is-better with no range, so its results are still shown rather than dropped.
+ * [eventDateOf] dates each reading by its event (see [TestReading.recordedAt]); pass it whenever
+ * readings from more than one event are compared or ordered.
  */
-fun List<TestResult>.toReadings(rulesFor: (testId: String) -> ReadingRules?): List<TestReading> =
+fun List<TestResult>.toReadings(
+    eventDateOf: (eventId: String) -> Long? = { null },
+    rulesFor: (testId: String) -> ReadingRules?
+): List<TestReading> =
     groupBy { Triple(it.individualId, it.testId, it.eventId) }
-        .mapNotNull { (key, rows) -> (rulesFor(key.second) ?: ReadingRules(true)).readingOf(rows) }
-        .sortedBy { it.recordedAt }
+        .mapNotNull { (key, rows) ->
+            (rulesFor(key.second) ?: ReadingRules(true)).readingOf(rows)?.copy(eventDate = eventDateOf(key.third))
+        }
+        .sortedWith(compareBy<TestReading> { it.recordedAt }.thenBy { r -> r.allTrials.maxOf { it.createdAt } })
 
 /** The newest reading per athlete × test. */
 fun List<TestReading>.latestPerAthleteAndTest(): List<TestReading> =

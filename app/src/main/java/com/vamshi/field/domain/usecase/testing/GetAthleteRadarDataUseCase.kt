@@ -65,8 +65,10 @@ class GetAthleteRadarDataUseCase @Inject constructor(
     suspend operator fun invoke(individualId: String): AthleteRadarData = withContext(Dispatchers.IO) {
         val allResults = testingRepository.getAllResultsForIndividual(individualId).first()
         val catalog = loadRadarCatalog(standardsRepository, allResults)
+        // "Latest" means the most recent event date, not the most recently typed scores.
+        val eventDates = testingRepository.getAllEvents().first().associate { it.id to it.date }
         val latestHeadlines = allResults
-            .toReadings { catalog.testMap[it]?.readingRules }
+            .toReadings(eventDates::get) { catalog.testMap[it]?.readingRules }
             .latestPerAthleteAndTest()
             .map { it.headline }
         catalog.aggregate(individualId, latestHeadlines, logger)

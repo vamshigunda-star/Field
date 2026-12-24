@@ -123,7 +123,7 @@ fun AthleteDashboardScreen(
         viewModel.exportEvent.collect { request ->
             when (request) {
                 is AthleteDashboardViewModel.ExportRequest.Athlete -> {
-                    CsvExporter.exportAthleteResults(context, request.athlete, request.results, request.tests)
+                    CsvExporter.exportAthleteResults(context, request.athlete, request.results, request.tests, request.eventDates)
                 }
             }
         }

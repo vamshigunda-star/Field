@@ -109,10 +109,10 @@ fun ReportScreen(
         viewModel.exportEvent.collect { request ->
             when (request) {
                 is ReportsHubViewModel.ExportRequest.Athlete -> {
-                    CsvExporter.exportAthleteResults(context, request.athlete, request.results, request.tests)
+                    CsvExporter.exportAthleteResults(context, request.athlete, request.results, request.tests, request.eventDates)
                 }
                 is ReportsHubViewModel.ExportRequest.Event -> {
-                    CsvExporter.exportEventResults(context, request.eventName, request.results, request.tests)
+                    CsvExporter.exportEventResults(context, request.eventName, request.results, request.tests, request.eventDate)
                 }
             }
         }

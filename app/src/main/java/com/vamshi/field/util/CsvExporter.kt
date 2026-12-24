@@ -33,17 +33,29 @@ object CsvExporter {
     private fun csvScore(raw: Double, test: FitnessTest?): String =
         if (test?.inputParadigm == InputParadigm.MULTI_STAGE) escapeCsv(StageScore.longLabel(raw)) else raw.toString()
 
-    fun exportAthleteResults(context: Context, athlete: Individual, results: List<TestResult>, tests: Map<String, FitnessTest>) {
+    /**
+     * [eventDates] (eventId → event date) fills the Date column: when the test happened, which for a
+     * backdated event is earlier than when the score was typed. A result whose event is missing
+     * falls back to its save time.
+     */
+    fun exportAthleteResults(
+        context: Context,
+        athlete: Individual,
+        results: List<TestResult>,
+        tests: Map<String, FitnessTest>,
+        eventDates: Map<String, Long> = emptyMap()
+    ) {
         val safeLast = athlete.lastName.replace(Regex("[^a-zA-Z0-9_-]"), "")
         val safeFirst = athlete.firstName.replace(Regex("[^a-zA-Z0-9_-]"), "")
         val fileName = "Athlete_${safeLast}_${safeFirst}_Export.csv"
         val header = "Test Name,Side,Date,Score,Unit,Percentile,Classification\n"
 
-        val df = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+        val df = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) // a backdated event has no real time of day
 
-        val content = results.sortedByDescending { it.createdAt }.joinToString("\n") { result ->
+        val dateOf = { r: TestResult -> eventDates[r.eventId] ?: r.createdAt }
+        val content = results.sortedWith(compareByDescending(dateOf).thenByDescending { it.createdAt }).joinToString("\n") { result ->
             val test = tests[result.testId]
-            val date = df.format(Date(result.createdAt))
+            val date = df.format(Date(dateOf(result)))
             val score = csvScore(result.rawScore, test)
             val unit = test?.unit ?: ""
             val percentile = result.percentile ?: ""
@@ -56,16 +68,23 @@ object CsvExporter {
         downloadThenShare(context, fileName, csvData)
     }
 
-    fun exportEventResults(context: Context, eventName: String, results: List<Pair<Individual, TestResult>>, tests: Map<String, FitnessTest>) {
+    /** [eventDate] fills the Date column (when the test happened); null falls back to save time. */
+    fun exportEventResults(
+        context: Context,
+        eventName: String,
+        results: List<Pair<Individual, TestResult>>,
+        tests: Map<String, FitnessTest>,
+        eventDate: Long? = null
+    ) {
         val safeEvent = eventName.replace(Regex("[^a-zA-Z0-9_-]"), "_")
         val fileName = "Event_${safeEvent}_Export.csv"
         val header = "Athlete Name,Test Name,Side,Date,Score,Unit,Percentile,Classification\n"
 
-        val df = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+        val df = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) // a backdated event has no real time of day
 
         val content = results.sortedBy { it.first.lastName }.joinToString("\n") { (athlete, result) ->
             val test = tests[result.testId]
-            val date = df.format(Date(result.createdAt))
+            val date = df.format(Date(eventDate ?: result.createdAt))
             val score = csvScore(result.rawScore, test)
             val unit = test?.unit ?: ""
             val percentile = result.percentile ?: ""

@@ -129,13 +129,16 @@ class ReportsHubViewModel @Inject constructor(
         data class Athlete(
             val athlete: Individual,
             val results: List<TestResult>,
-            val tests: Map<String, FitnessTest>
+            val tests: Map<String, FitnessTest>,
+            /** eventId → event date; the CSV's Date column is when the test happened. */
+            val eventDates: Map<String, Long> = emptyMap()
         ) : ExportRequest
 
         data class Event(
             val eventName: String,
             val results: List<Pair<Individual, TestResult>>,
-            val tests: Map<String, FitnessTest>
+            val tests: Map<String, FitnessTest>,
+            val eventDate: Long? = null
         ) : ExportRequest
     }
 
@@ -378,7 +381,8 @@ class ReportsHubViewModel @Inject constructor(
                 val results = testingRepository.getAllResultsForIndividual(athleteId).first()
                 val tests = standardsRepository.getAllTests().first().associateBy { it.id }
                 _uiState.update { it.copy(isExporting = false) }
-                _exportEvent.emit(ExportRequest.Athlete(athlete, results, tests))
+                val eventDates = testingRepository.getAllEvents().first().associate { it.id to it.date }
+                _exportEvent.emit(ExportRequest.Athlete(athlete, results, tests, eventDates))
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = "Export failed: ${e.message}", isExporting = false) }
             }
@@ -400,7 +404,7 @@ class ReportsHubViewModel @Inject constructor(
                 }
                 
                 _uiState.update { it.copy(isExporting = false) }
-                _exportEvent.emit(ExportRequest.Event(data.event.name, pairedResults, tests))
+                _exportEvent.emit(ExportRequest.Event(data.event.name, pairedResults, tests, data.event.date))
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = "Export failed: ${e.message}", isExporting = false) }
             }

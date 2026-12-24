@@ -70,7 +70,9 @@ class SessionReportViewModel @Inject constructor(
         data class Event(
             val eventName: String,
             val results: List<Pair<com.vamshi.field.domain.model.people.Individual, com.vamshi.field.domain.model.testing.TestResult>>,
-            val tests: Map<String, com.vamshi.field.domain.model.standards.FitnessTest>
+            val tests: Map<String, com.vamshi.field.domain.model.standards.FitnessTest>,
+            /** The event's date; the CSV's Date column is when the test happened. */
+            val eventDate: Long? = null
         ) : ExportRequest
     }
 
@@ -151,7 +153,7 @@ class SessionReportViewModel @Inject constructor(
                 }
                 
                 _uiState.update { it.copy(isExporting = false) }
-                _exportEvent.emit(ExportRequest.Event(data.event.name, pairedResults, tests))
+                _exportEvent.emit(ExportRequest.Event(data.event.name, pairedResults, tests, data.event.date))
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = "Export failed: ${e.message}", isExporting = false) }
             }

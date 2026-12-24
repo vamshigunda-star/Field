@@ -150,7 +150,8 @@ class AthleteDashboardViewModel @Inject constructor(
                 val tests = standardsRepository.getAllTests().first().associateBy { it.id }
                 _uiState.update { it.copy(isExporting = false) }
                 // We'll trigger the actual export from the UI to get the context
-                _exportEvent.emit(ExportRequest.Athlete(athlete, results, tests))
+                val eventDates = testingRepository.getAllEvents().first().associate { it.id to it.date }
+                _exportEvent.emit(ExportRequest.Athlete(athlete, results, tests, eventDates))
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = "Export failed: ${e.message}", isExporting = false) }
             }
@@ -164,7 +165,9 @@ class AthleteDashboardViewModel @Inject constructor(
         data class Athlete(
             val athlete: Individual,
             val results: List<TestResult>,
-            val tests: Map<String, FitnessTest>
+            val tests: Map<String, FitnessTest>,
+            /** eventId → event date; the CSV's Date column is when the test happened. */
+            val eventDates: Map<String, Long> = emptyMap()
         ) : ExportRequest
     }
 }

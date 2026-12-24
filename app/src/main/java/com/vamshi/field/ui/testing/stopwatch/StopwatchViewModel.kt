@@ -57,6 +57,11 @@ class StopwatchViewModel @Inject constructor(
 
     private var athletes: List<Individual> = emptyList()
     private var fitnessTest: FitnessTest? = null
+    /** The event's date: athletes are graded by their age on it, which a backdated event needs. */
+    private var eventDate: Long? = null
+
+    private fun ageAtEvent(athlete: Individual): Float =
+        (eventDate?.let(athlete::ageOn) ?: athlete.currentAge).toFloat()
 
     // Trials recorded per athlete. Rebuilt from [trialsFor] once the DB history has arrived.
     private var completionState = mutableMapOf<String, Int>()
@@ -103,6 +108,7 @@ class StopwatchViewModel @Inject constructor(
                 totalTrialsPerAthlete = session.trialsPerAthlete
 
                 val event = testingRepository.getEventById(eventId)
+                eventDate = event?.date
                 val groupName = if (groupId.isNotEmpty()) peopleRepository.getGroupById(groupId)?.name else null
 
                 val resolvedMode = passedTimingMode?.let {
@@ -473,7 +479,7 @@ class StopwatchViewModel @Inject constructor(
             try {
                 val saved = recordResult(
                     eventId, selectedId, fitnessTestId, rawScore,
-                    athlete.currentAge.toFloat(), athlete.sex, CaptureMethod.STOPWATCH,
+                    ageAtEvent(athlete), athlete.sex, CaptureMethod.STOPWATCH,
                     side = currentSide
                 )
                 sessionResults.getOrPut(selectedId) { mutableListOf() }.add(saved)
@@ -779,7 +785,7 @@ class StopwatchViewModel @Inject constructor(
                     val athlete = athletes.find { it.id == athleteId } ?: continue
                     val saved = recordResult(
                         eventId, athleteId, fitnessTestId, rawScore,
-                        athlete.currentAge.toFloat(), athlete.sex, CaptureMethod.STOPWATCH,
+                        ageAtEvent(athlete), athlete.sex, CaptureMethod.STOPWATCH,
                         side = currentSide
                     )
                     sessionResults.getOrPut(athleteId) { mutableListOf() }.add(saved)

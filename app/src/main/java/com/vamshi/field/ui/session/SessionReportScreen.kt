@@ -112,7 +112,7 @@ fun SessionReportScreen(
         viewModel.exportEvent.collect { request ->
             when (request) {
                 is SessionReportViewModel.ExportRequest.Event -> {
-                    CsvExporter.exportEventResults(context, request.eventName, request.results, request.tests)
+                    CsvExporter.exportEventResults(context, request.eventName, request.results, request.tests, request.eventDate)
                 }
             }
         }

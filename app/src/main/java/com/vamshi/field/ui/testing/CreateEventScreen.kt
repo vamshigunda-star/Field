@@ -23,7 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
@@ -45,6 +45,15 @@ import com.vamshi.field.ui.components.testing.CategoryAccordionHeader
 import com.vamshi.field.ui.components.testing.TestSelectionCard
 import com.vamshi.field.ui.theme.*
 import com.vamshi.field.ui.components.FieldLoadingState
+import com.vamshi.field.ui.components.PastOrTodayDates
+import com.vamshi.field.domain.model.testing.EventDate
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun CreateEventScreen(
@@ -351,11 +360,20 @@ private fun CreateEventBody(
         onAction(CreateEventAction.JumpConsumed)
     }
 
+    if (uiState.isDatePickerOpen) {
+        EventDatePickerDialog(
+            eventDate = uiState.eventDate,
+            onConfirm = { onAction(CreateEventAction.SelectEventDate(it)) },
+            onDismiss = { onAction(CreateEventAction.DismissDatePicker) }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
         if (detailsCollapsed) {
             CompactEventDetailsBar(
                 groupName = uiState.selectedGroupName,
                 eventName = uiState.eventName,
+                backdatedLabel = if (uiState.isEventDateToday) null else formatEventDate(uiState.eventDate, SHORT_DATE),
                 onClick = { onAction(CreateEventAction.CollapseCategories) }
             )
         }
@@ -466,8 +484,9 @@ private fun CreateEventBody(
                     onValueChange = { onAction(CreateEventAction.SetEventName(it)) },
                     label = { Text("Event Name") },
                     leadingIcon = {
+                        // Not a calendar: the test date row below carries the calendar icon.
                         Icon(
-                            Icons.Default.Event,
+                            Icons.AutoMirrored.Filled.Label,
                             contentDescription = "Event Name",
                             modifier = Modifier.size(20.dp),
                             tint = MaterialTheme.colorScheme.primary
@@ -485,6 +504,12 @@ private fun CreateEventBody(
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                         focusedContainerColor = MaterialTheme.colorScheme.surface
                     )
+                )
+
+                EventDateRow(
+                    eventDate = uiState.eventDate,
+                    isToday = uiState.isEventDateToday,
+                    onClick = { onAction(CreateEventAction.OpenDatePicker) }
                 )
             }
         }
@@ -695,7 +720,12 @@ private fun CreateEventBody(
  * category and brings the full fields back.
  */
 @Composable
-private fun CompactEventDetailsBar(groupName: String?, eventName: String, onClick: () -> Unit) {
+private fun CompactEventDetailsBar(
+    groupName: String?,
+    eventName: String,
+    backdatedLabel: String?,
+    onClick: () -> Unit
+) {
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.surface,
@@ -728,6 +758,11 @@ private fun CompactEventDetailsBar(groupName: String?, eventName: String, onClic
                     withStyle(SpanStyle(color = if (eventName.isBlank()) missing else filled)) {
                         append(eventName.ifBlank { "No event name" })
                     }
+                    // A backdated event stays visible mid-selection, so a wrong date is caught before Start.
+                    if (backdatedLabel != null) {
+                        append("  ·  ")
+                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.tertiary)) { append(backdatedLabel) }
+                    }
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -742,6 +777,114 @@ private fun CompactEventDetailsBar(groupName: String?, eventName: String, onClic
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+private const val LONG_DATE = "EEE, d MMM yyyy"
+private const val SHORT_DATE = "d MMM"
+
+private fun formatEventDate(epochMillis: Long, pattern: String): String =
+    DateTimeFormatter.ofPattern(pattern, Locale.getDefault())
+        .format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
+
+/**
+ * When the tests took place. Defaults to today; tapping opens the calendar so a coach can enter
+ * scores from a session held on an earlier day. A Surface with a button role rather than a disabled
+ * text field, which would read as greyed out and not announce as tappable.
+ */
+@Composable
+private fun EventDateRow(eventDate: Long, isToday: Boolean, onClick: () -> Unit) {
+    val dateText = formatEventDate(eventDate, LONG_DATE)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            // The text fields above reserve room for their floating label; match their rhythm and height.
+            .padding(top = 6.dp)
+            .heightIn(min = 56.dp)
+            .semantics {
+                role = Role.Button
+                contentDescription = "Test date, ${if (isToday) "today, " else ""}$dateText. Change date"
+            }
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.CalendarMonth,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Test date",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    if (isToday) "Today · $dateText" else dateText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            if (!isToday) {
+                // Same tertiary hue as the date in the collapsed summary bar. tertiaryContainer
+                // renders reddish in this theme and read like a "needs improvement" warning.
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        "Backdated",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+            Icon(
+                Icons.Default.Edit,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** Material 3 calendar (with its type-a-date mode), past days and today only. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EventDatePickerDialog(eventDate: Long, onConfirm: (Long) -> Unit, onDismiss: () -> Unit) {
+    val pickerState = rememberDatePickerState(
+        initialSelectedDateMillis = EventDate.toPicker(eventDate, ZoneId.systemDefault()),
+        selectableDates = PastOrTodayDates
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = { pickerState.selectedDateMillis?.let(onConfirm) },
+                enabled = pickerState.selectedDateMillis != null
+            ) { Text("OK") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    ) {
+        DatePicker(
+            state = pickerState,
+            title = { Text("Date of testing", modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) }
+        )
     }
 }
 

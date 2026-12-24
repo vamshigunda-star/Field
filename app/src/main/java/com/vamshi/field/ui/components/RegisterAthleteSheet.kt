@@ -27,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -189,14 +188,4 @@ fun RegisterAthleteSheet(
             DatePicker(state = datePickerState)
         }
     }
-}
-
-/** A birth date can't be in the future; the use case rejects one too. */
-@OptIn(ExperimentalMaterial3Api::class)
-private object PastOrTodayDates : SelectableDates {
-    override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-        utcTimeMillis <= System.currentTimeMillis()
-
-    override fun isSelectableYear(year: Int): Boolean =
-        year <= java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
 }

@@ -274,7 +274,10 @@ class TestingGridViewModel @Inject constructor(
                 // Get full athlete data to calculate age
                 val fullAthlete = peopleRepository.getIndividualById(athlete.id)
                     ?: throw IllegalStateException("Athlete not found — score not saved")
-                val ageYears = fullAthlete.currentAge.toFloat()
+                // Graded by age on the event's date: a backdated event entered after the athlete's
+                // birthday must still use the age they were when tested.
+                val eventDate = _uiState.value.event?.date ?: testingRepository.getEventById(eventId)?.date
+                val ageYears = (eventDate?.let(fullAthlete::ageOn) ?: fullAthlete.currentAge).toFloat()
 
                 recordTestResult(
                     eventId = eventId,

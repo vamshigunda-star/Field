@@ -45,5 +45,11 @@ data class Individual(
      * current age in years. You will pass this into your StandardsDao norm lookup!
      */
     val currentAge: Int
-        get() = ((System.currentTimeMillis() - dateOfBirth) / 31_557_600_000L).toInt()
+        get() = ageOn(System.currentTimeMillis())
+
+    /**
+     * Whole years on [epochMillis]. Scores are graded by the athlete's age on the day the test
+     * happened (the event date), which differs from [currentAge] when an event is backdated.
+     */
+    fun ageOn(epochMillis: Long): Int = ((epochMillis - dateOfBirth) / 31_557_600_000L).toInt()
 }

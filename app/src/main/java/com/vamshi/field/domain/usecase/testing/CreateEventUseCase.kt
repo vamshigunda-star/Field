@@ -8,6 +8,9 @@ import javax.inject.Inject
 class CreateEventUseCase @Inject constructor(
     private val repository: TestingRepository
 ) {
+    /** Overridable for tests; the app always uses the device clock. */
+    internal var clock: () -> Long = System::currentTimeMillis
+
     suspend operator fun invoke(
         name: String,
         date: Long,
@@ -18,6 +21,9 @@ class CreateEventUseCase @Inject constructor(
     ): Result<TestingEvent> {
         if (name.isBlank()) return Result.failure(IllegalArgumentException("Event name is required"))
         if (testIds.isEmpty()) return Result.failure(IllegalArgumentException("At least one test must be selected"))
+        // The picker already blocks future days; this guards any other caller. An event records
+        // scores that have happened, and a future date would sort above every real event.
+        if (date > clock()) return Result.failure(IllegalArgumentException("Event date can't be in the future"))
 
         val event = TestingEvent(
             id = UUID.randomUUID().toString(),

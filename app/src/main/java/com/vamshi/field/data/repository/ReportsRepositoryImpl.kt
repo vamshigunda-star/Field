@@ -366,7 +366,7 @@ class ReportsRepositoryImpl @Inject constructor(
 
         val testMap = allTests.associateBy { it.id }
         val ctxEvent = (contextSessionId?.let { cid -> allEvents.find { it.id == cid } })
-            ?: allResults.maxByOrNull { it.createdAt }?.let { r -> allEvents.find { it.id == r.eventId } }
+            ?: allResults.mapNotNull { r -> allEvents.find { it.id == r.eventId } }.maxByOrNull { it.date }
 
         // One reading per test per session: best trial, weaker side of a bilateral test.
         val allReadings = readingsOf(allResults, allTests)
@@ -470,7 +470,12 @@ class ReportsRepositoryImpl @Inject constructor(
         val test = allTests.find { it.id == testId } ?: return@combine null
         if (athlete == null) return@combine null
 
-        val sortedHistory = history.sortedBy { it.createdAt }
+        // Ordered by when the test happened (the event date); save time only orders trials within
+        // one event. A backdated event's scores are typed in after later sessions, so sorting by
+        // save time put it last and compared it with the wrong "previous" attempt.
+        val eventsById = allEvents.associateBy { it.id }
+        val dateOf = { r: TestResult -> eventsById[r.eventId]?.date ?: r.createdAt }
+        val sortedHistory = history.sortedWith(compareBy(dateOf).thenBy { it.createdAt })
 
         val attempts = sortedHistory.mapIndexed { idx, r ->
             // Compare like with like: a left trial against the previous left trial, never
@@ -480,12 +485,12 @@ class ReportsRepositoryImpl @Inject constructor(
             val curPct = r.percentile
             val prevPct = prev?.percentile
             val deltaPct = if (curPct != null && prevPct != null) curPct - prevPct else null
-            val ev = allEvents.find { it.id == r.eventId }
+            val ev = eventsById[r.eventId]
             AttemptRow(
                 resultId = r.id,
                 sessionId = r.eventId,
                 sessionName = ev?.name ?: "Session",
-                date = r.createdAt,
+                date = dateOf(r),
                 rawScore = r.rawScore,
                 percentile = curPct,
                 classification = classifyPercentile(curPct),
@@ -506,7 +511,7 @@ class ReportsRepositoryImpl @Inject constructor(
                     emptyList()
                 }
                 NormBandsForAge(
-                    date = r.createdAt,
+                    date = dateOf(r),
                     ageYears = ageYears,
                     superiorMin = bandEntryScore(normBands, Classification.SUPERIOR, test.isHigherBetter),
                     healthyMin = bandEntryScore(normBands, Classification.HEALTHY, test.isHigherBetter),
@@ -569,10 +574,12 @@ class ReportsRepositoryImpl @Inject constructor(
         results.map { it.testId }.distinct().filterNot { it in rules }.forEach { id ->
             standards.getTestById(id)?.let { rules[id] = it.readingRules }
         }
-        return results.toReadings { rules[it] }
+        // Date each reading by its event, so a backdated session orders where it happened.
+        val eventDates = testing.getAllEvents().first().associate { it.id to it.date }
+        return results.toReadings(eventDates::get) { rules[it] }
     }
 
-    /** Headline of the athlete's most recent reading of [testId] recorded before [before]. */
+    /** Headline of the athlete's most recent reading of [testId] dated before [before] (an event date). */
     private fun previousHeadline(readings: List<TestReading>, athleteId: String, testId: String, before: Long): TestResult? =
         readings.filter { it.individualId == athleteId && it.testId == testId && it.recordedAt < before }
             .maxByOrNull { it.recordedAt }?.headline

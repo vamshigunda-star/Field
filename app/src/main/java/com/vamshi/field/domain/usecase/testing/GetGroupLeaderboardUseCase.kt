@@ -62,16 +62,19 @@ class GetGroupLeaderboardUseCase @Inject constructor(
         // TestReading). Every trial used to become a row, and the screen keys rows by athlete id,
         // so a multi-trial test crashed the leaderboard; a side per row would do the same.
         val rules = test.readingRules
+        // Readings are dated by their event, so a backdated session counts as "last time" only
+        // for sessions that came after it, whenever its scores were typed in.
+        val eventDates = testingRepository.getAllEvents().first().associate { it.id to it.date }
         val historyByAthlete = individuals.associate { ind ->
             ind.id to testingRepository.getHistoryForTest(ind.id, testId).first()
-                .toReadings { rules }
+                .toReadings(eventDates::get) { rules }
         }
         val readings = if (eventId != null) {
             testingRepository
                 .getEventResults(eventId)
                 .first()
                 .filter { it.testId == testId && it.individualId in groupAthleteIds }
-                .toReadings { rules }
+                .toReadings(eventDates::get) { rules }
         } else {
             // "All Time" mode: each athlete's latest session on this test
             historyByAthlete.values.mapNotNull { history -> history.maxByOrNull { it.recordedAt } }
