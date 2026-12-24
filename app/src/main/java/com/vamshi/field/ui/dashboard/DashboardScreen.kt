@@ -386,8 +386,10 @@ private fun DashboardHeaderIconButton(
 ) {
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .size(40.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -426,7 +428,7 @@ private fun ContextHeaderCard(
 
     val headerGradient = remember {
         Brush.linearGradient(
-            colors = listOf(ElectricBlue, lerp(ElectricBlue, AquaCyan, 0.35f))
+            colors = listOf(ElectricBlue, lerp(ElectricBlue, AquaCyan, 0.2f))
         )
     }
 
@@ -447,7 +449,7 @@ private fun ContextHeaderCard(
             Text(
                 dateStr.uppercase(),
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.85f),
+                color = Color.White,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp
             )
@@ -462,7 +464,7 @@ private fun ContextHeaderCard(
             Text(
                 "$athleteCount Athletes  •  $eventCount Events",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.85f)
+                color = Color.White
             )
         }
     }
@@ -474,6 +476,7 @@ private fun HowToUseEntry(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClickLabel = "Open How to use Field", onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 10.dp),
@@ -644,7 +647,7 @@ private fun QuickActionCard(
             .height(104.dp)
             .pressInteraction(
                 shape = RoundedCornerShape(24.dp),
-                baseElevation = 4.dp,
+                baseElevation = 1.dp,
                 onClick = onClick
             ),
         shape = RoundedCornerShape(24.dp),

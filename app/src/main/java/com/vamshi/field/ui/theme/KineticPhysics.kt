@@ -7,16 +7,23 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 fun triggerAcceleratorHaptic(context: Context) {
     try {
@@ -51,11 +58,13 @@ fun triggerAcceleratorHaptic(context: Context) {
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.acceleratorClick(
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    focusShape: Shape = RoundedCornerShape(12.dp)
 ): Modifier = composed {
     val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.92f else 1f,
         animationSpec = FieldMotion.fastSpatial(),
@@ -64,6 +73,8 @@ fun Modifier.acceleratorClick(
 
     this
         .scale(scale)
+        // No ripple, but keyboard and switch users still need to see where focus is.
+        .border(2.dp, if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent, focusShape)
         .combinedClickable(
             interactionSource = interactionSource,
             indication = null,

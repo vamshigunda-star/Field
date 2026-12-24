@@ -614,7 +614,7 @@ fun RadarChart(
                         val scoreColor = when {
                             isSelected -> primaryColor
                             score.testCount > 0 -> performanceColor(score.normalizedScore, green, yellow, red)
-                            else -> secondaryText.copy(alpha = 0.5f)
+                            else -> secondaryText.copy(alpha = 0.75f)
                         }
 
                         val nameLayout = textMeasurer.measure(
@@ -725,10 +725,7 @@ fun RadarChart(
                                     }
                                 }
 
-                                IconButton(
-                                    onClick = { selectedIndex = null },
-                                    modifier = Modifier.size(28.dp)
-                                ) {
+                                IconButton(onClick = { selectedIndex = null }) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Close",
