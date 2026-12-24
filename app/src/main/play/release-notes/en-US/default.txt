@@ -1,1 +1,1 @@
-Athlete reports are easier to read. Each test in the Individual Test Breakdown now shows its name, score, percentile and rating neatly aligned, and nothing wraps at larger text sizes. Test history charts have round axis numbers, a clear unit label ("seconds · lower is better" for timed tests), and Superior/Healthy markers you can read. The latest result is now a single line under the chart.
+The update bar is now green, to match the rest of Field. Fixed a rare crash when leaving Settings while connecting Google Drive: Field now asks you to tap Connect Google Drive again.
