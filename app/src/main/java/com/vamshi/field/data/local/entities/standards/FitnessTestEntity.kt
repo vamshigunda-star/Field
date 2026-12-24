@@ -58,5 +58,8 @@ data class FitnessTestEntity(
     // StandardsDao.replaceSeedNorms. Defaults to USER so a call site that forgets
     // to set it fails safe (row is never bulk-deleted) rather than being wiped on
     // the next seed-key bump.
-    val source: String = "USER"
+    val source: String = "USER",
+
+    // Tested on each side of the body: each result row carries test_results.side. v18.
+    val isBilateral: Boolean = false
 )

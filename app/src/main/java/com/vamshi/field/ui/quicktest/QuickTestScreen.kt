@@ -1,5 +1,8 @@
 package com.vamshi.field.ui.quicktest
 
+import com.vamshi.field.ui.util.countOf
+import com.vamshi.field.domain.model.testing.BodySide
+import com.vamshi.field.ui.components.SidePicker
 import com.vamshi.field.domain.model.standards.scoreInputText
 import com.vamshi.field.domain.model.standards.parseScore
 import com.vamshi.field.domain.model.standards.formatScore
@@ -614,6 +617,8 @@ private fun EnterScoresStep(
     onAction: (QuickTestAction) -> Unit
 ) {
     var editingTest by remember { mutableStateOf<com.vamshi.field.domain.model.standards.FitnessTest?>(null) }
+    // Side being entered for a bilateral test; chosen when the card is tapped.
+    var editingSide by remember { mutableStateOf<BodySide?>(null) }
     
     Column(modifier = Modifier.fillMaxSize()) {
         // Athlete Banner
@@ -641,7 +646,7 @@ private fun EnterScoresStep(
                         color = Color.White
                     )
                     Text(
-                        "${uiState.recordedResults.size}/${uiState.selectedTests.size} Tests Completed",
+                        "${uiState.headlineResults.size}/${uiState.selectedTests.size} Tests Completed",
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White.copy(alpha = 0.8f)
                     )
@@ -664,13 +669,21 @@ private fun EnterScoresStep(
         ) {
             items(uiState.selectedTests, key = { it.id }) { test ->
                 val savedResult = uiState.recordedResults.find { it.testId == test.id }
-                
+                val leftSaved = uiState.recordedResults.find { it.testId == test.id && it.side == BodySide.LEFT }
+                val rightSaved = uiState.recordedResults.find { it.testId == test.id && it.side == BodySide.RIGHT }
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     shape = RoundedCornerShape(12.dp),
-                    onClick = { editingTest = test }
+                    onClick = {
+                        // Bilateral: open on the side still missing, right first.
+                        editingSide = if (test.isBilateral) {
+                            if (rightSaved != null && leftSaved == null) BodySide.LEFT else BodySide.RIGHT
+                        } else null
+                        editingTest = test
+                    }
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -693,7 +706,12 @@ private fun EnterScoresStep(
                         
                         Spacer(modifier = Modifier.width(16.dp))
                         
-                        Box(modifier = Modifier.width(100.dp)) {
+                        if (test.isBilateral) {
+                            Row(modifier = Modifier.width(140.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(modifier = Modifier.weight(1f)) { QuickTestScoreCell(savedResult = leftSaved, sideLabel = BodySide.LEFT.shortLabel) }
+                                Box(modifier = Modifier.weight(1f)) { QuickTestScoreCell(savedResult = rightSaved, sideLabel = BodySide.RIGHT.shortLabel) }
+                            }
+                        } else Box(modifier = Modifier.width(100.dp)) {
                             QuickTestScoreCell(savedResult = savedResult)
                         }
                     }
@@ -701,7 +719,7 @@ private fun EnterScoresStep(
             }
             
             item {
-                val canComplete = uiState.recordedResults.isNotEmpty()
+                val canComplete = uiState.headlineResults.isNotEmpty()
                 val buttonTitle = if (uiState.requireRegisteredAthlete) "Complete Test" else "Complete Quick Test"
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -748,9 +766,12 @@ private fun EnterScoresStep(
 
     if (editingTest != null) {
         val test = editingTest!!
-        val savedResult = uiState.recordedResults.find { it.testId == test.id }
-        
+        val side = editingSide
+        val savedResult = uiState.recordedResults.find { it.testId == test.id && it.side == side }
+
         QuickScoreEntryDialog(
+            side = side,
+            onSideChange = { editingSide = it },
             testName = test.name,
             unit = test.unit,
             inputParadigm = test.inputParadigm,
@@ -759,12 +780,12 @@ private fun EnterScoresStep(
             validMax = test.validMax,
             stageLimits = com.vamshi.field.domain.model.standards.StageLimits.forTest(test.id),
             onDismiss = { editingTest = null },
-            onSave = { score -> 
-                onAction(QuickTestAction.OnSaveScore(test.id, score))
-                editingTest = null 
+            onSave = { score ->
+                onAction(QuickTestAction.OnSaveScore(test.id, score, side))
+                editingTest = null
             },
             onDeleteSaved = {
-                onAction(QuickTestAction.OnDeleteScore(test.id))
+                onAction(QuickTestAction.OnDeleteScore(test.id, side))
                 editingTest = null
             }
         )
@@ -772,7 +793,7 @@ private fun EnterScoresStep(
 }
 
 @Composable
-fun QuickTestScoreCell(savedResult: RecordedTestResult?) {
+fun QuickTestScoreCell(savedResult: RecordedTestResult?, sideLabel: String? = null) {
     // Zone colours come from the shared mapping so QuickTest agrees with the grid and reports.
     val zone = performanceZoneColors(savedResult?.percentile, alpha = 0.7f)
     val (bgColor, textColor) = when {
@@ -797,6 +818,15 @@ fun QuickTestScoreCell(savedResult: RecordedTestResult?) {
             modifier = Modifier.fillMaxSize().resultEntrance(savedResult?.rawScore),
             contentAlignment = Alignment.Center
         ) {
+            if (sideLabel != null) {
+                Text(
+                    sideLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor.copy(alpha = 0.7f),
+                    modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 3.dp)
+                )
+            }
             if (savedResult != null) {
                 val scoreText = formatScore(savedResult.rawScore, savedResult.inputParadigm)
                 // Colour carries the zone; screen readers get the zone name (see TestingGridComponents).
@@ -818,7 +848,7 @@ fun QuickTestScoreCell(savedResult: RecordedTestResult?) {
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        "Enter Result",
+                        if (sideLabel != null) "Enter" else "Enter Result",
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold
@@ -840,7 +870,10 @@ fun QuickScoreEntryDialog(
     onDeleteSaved: () -> Unit,
     validMin: Double? = null,
     validMax: Double? = null,
-    stageLimits: com.vamshi.field.domain.model.standards.StageLimits? = null
+    stageLimits: com.vamshi.field.domain.model.standards.StageLimits? = null,
+    // Bilateral tests: the side being entered. Null hides the picker.
+    side: BodySide? = null,
+    onSideChange: (BodySide) -> Unit = {}
 ) {
     // Long runs can be typed as "4:32"; the score is still saved in seconds.
     val offersMinutes = inputParadigm == InputParadigm.CHRONO && TimeEntry.offersMinutes(unit, validMax)
@@ -849,7 +882,7 @@ fun QuickScoreEntryDialog(
             if (offersMinutes) TimeEntry.defaultMode(unit, validMin, validMax) else TimeEntryMode.SECONDS
         )
     }
-    var scoreText by remember(currentResult) {
+    var scoreText by remember(currentResult, side) {
         mutableStateOf(currentResult?.let { scoreInputText(it.rawScore, inputParadigm, timeMode) } ?: "")
     }
     val scrollState = rememberScrollState()
@@ -879,6 +912,9 @@ fun QuickScoreEntryDialog(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(testName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(unit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (side != null) {
+                    SidePicker(selected = side, onSelect = onSideChange, modifier = Modifier.fillMaxWidth())
                 }
                 if (offersMinutes) {
                     TimeEntryModeToggle(
@@ -953,7 +989,8 @@ private fun CompleteStep(
     onAction: (QuickTestAction) -> Unit
 ) {
     val results = uiState.recordedResults
-    val percentiles = results.mapNotNull { it.percentile }
+    // One per test: a bilateral test counts once, at its weaker side.
+    val percentiles = uiState.headlineResults.mapNotNull { it.percentile }
     val avg = if (percentiles.isNotEmpty()) percentiles.average().toInt() else null
 
     LazyColumn(
@@ -1002,7 +1039,7 @@ private fun CompleteStep(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "${results.size} ${if (results.size == 1) "test" else "tests"} recorded successfully.",
+                    text = "${countOf(uiState.headlineResults.size, "test")} recorded successfully.",
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1025,7 +1062,7 @@ private fun CompleteStep(
                     modifier = Modifier.padding(top = 8.dp)
                 )
             }
-            items(results, key = { it.testId }) { r -> ResultCard(result = r) }
+            items(results, key = { "${it.testId}:${it.side}" }) { r -> ResultCard(result = r) }
         }
 
         item {
@@ -1103,7 +1140,11 @@ private fun ResultCard(result: RecordedTestResult) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(result.testName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    result.side?.let { "${result.testName} (${it.label})" } ?: result.testName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     "${formatScore(result.rawScore, result.inputParadigm)} ${result.unit}",

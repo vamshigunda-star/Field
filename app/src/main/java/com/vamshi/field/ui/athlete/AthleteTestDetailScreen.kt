@@ -1,5 +1,7 @@
 package com.vamshi.field.ui.athlete
 
+import com.vamshi.field.domain.model.testing.BodySide
+import com.vamshi.field.ui.components.SidePicker
 import com.vamshi.field.domain.model.standards.formatScore
 import com.vamshi.field.domain.model.standards.InputParadigm
 import androidx.compose.animation.core.Spring
@@ -190,6 +192,9 @@ private fun DetailBody(
     val df = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
     val isDark = isSystemInDarkTheme()
     var attemptsExpanded by remember { mutableStateOf(true) }
+    // Bilateral: chart one side at a time (both lines on one chart would cross and confuse).
+    var chartSide by remember { mutableStateOf(BodySide.RIGHT) }
+    val chartAttempts = if (data.test.isBilateral) data.attemptsBySide[chartSide].orEmpty() else data.attempts
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding),
@@ -243,8 +248,17 @@ private fun DetailBody(
                         }
                     }
 
+                    if (data.test.isBilateral) {
+                        SidePicker(
+                            selected = chartSide,
+                            onSelect = { chartSide = it },
+                            compact = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
                     // Chart Canvas Area (~85% space)
-                    if (data.attempts.size < 2) {
+                    if (chartAttempts.size < 2) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -252,7 +266,8 @@ private fun DetailBody(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "Record 2 or more attempts to chart progress over time.",
+                                if (data.test.isBilateral) "Record 2 or more ${chartSide.label.lowercase()}-side attempts to chart progress over time."
+                                else "Record 2 or more attempts to chart progress over time.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center,
@@ -261,7 +276,7 @@ private fun DetailBody(
                         }
                     } else {
                         NormBandLineChart(
-                            points = data.attempts.map {
+                            points = chartAttempts.map {
                                 ChartPoint(
                                     date = it.date,
                                     rawScore = it.rawScore,
@@ -495,7 +510,7 @@ private fun AttemptRowView(row: AttemptRow, unit: String, inputParadigm: InputPa
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
-                    text = df.format(Date(row.date)),
+                    text = row.side?.let { "${it.label} · ${df.format(Date(row.date))}" } ?: df.format(Date(row.date)),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface

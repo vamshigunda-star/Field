@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.testing
 
+import com.vamshi.field.domain.model.testing.BodySide
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -46,6 +47,7 @@ sealed interface FailedGridAction {
         val athlete: Individual,
         val test: FitnessTest,
         val rawScore: Double,
+        val side: BodySide? = null,
         /** The score this save was replacing, so a retry still removes it. */
         val replacing: TestResult? = null
     ) : FailedGridAction
@@ -60,7 +62,9 @@ sealed interface FailedGridAction {
 data class EditingCell(
     val athlete: Individual,
     val test: FitnessTest,
-    val currentResult: TestResult?
+    val currentResult: TestResult?,
+    // The side being recorded for a bilateral test; null for single-score tests.
+    val side: BodySide? = null
 )
 
 data class TimingChoiceCell(
@@ -76,7 +80,9 @@ data class DeleteCandidate(
 
 sealed interface TestingGridAction {
     data class OnSelectTestTab(val index: Int) : TestingGridAction
-    data class OnStartEditing(val athlete: Individual, val test: FitnessTest) : TestingGridAction
+    // side: which half of a bilateral cell was tapped; null lets the grid suggest the next side.
+    data class OnStartEditing(val athlete: Individual, val test: FitnessTest, val side: BodySide? = null) : TestingGridAction
+    data class OnSelectEditingSide(val side: BodySide) : TestingGridAction
     data object OnDismissEditing : TestingGridAction
     data class OnSaveScore(val rawScore: Double) : TestingGridAction
     data class OnRequestTimingChoice(val athlete: Individual, val test: FitnessTest) : TestingGridAction
@@ -147,14 +153,22 @@ class TestingGridViewModel @Inject constructor(
                 _uiState.update { it.copy(selectedTestIndex = action.index) }
             }
             is TestingGridAction.OnStartEditing -> {
-                val currentResult = _uiState.value.gridData?.results?.find {
-                    it.individualId == action.athlete.id && it.testId == action.test.id
-                }
+                val gridData = _uiState.value.gridData
+                val side = if (action.test.isBilateral) {
+                    action.side ?: gridData?.nextSide(action.athlete.id, action.test.id) ?: BodySide.RIGHT
+                } else null
                 _uiState.update {
                     it.copy(
-                        editingCell = EditingCell(action.athlete, action.test, currentResult),
+                        editingCell = EditingCell(action.athlete, action.test, currentResultFor(action.athlete, action.test, side), side),
                         timingChoiceCell = null
                     )
+                }
+            }
+            is TestingGridAction.OnSelectEditingSide -> {
+                val cell = _uiState.value.editingCell ?: return
+                if (!cell.test.isBilateral) return
+                _uiState.update {
+                    it.copy(editingCell = cell.copy(side = action.side, currentResult = currentResultFor(cell.athlete, cell.test, action.side)))
                 }
             }
             TestingGridAction.OnDismissEditing -> {
@@ -181,7 +195,7 @@ class TestingGridViewModel @Inject constructor(
             is TestingGridAction.OnSaveScore -> {
                 val cell = _uiState.value.editingCell
                 if (cell != null) {
-                    saveScore(cell.athlete, cell.test, action.rawScore, cell.currentResult)
+                    saveScore(cell.athlete, cell.test, action.rawScore, cell.currentResult, cell.side)
                 }
             }
             is TestingGridAction.OnRequestDelete -> {
@@ -204,7 +218,7 @@ class TestingGridViewModel @Inject constructor(
             TestingGridAction.OnRetryFailedAction -> {
                 val failed = _uiState.value.failedAction
                 when (failed) {
-                    is FailedGridAction.Save -> saveScore(failed.athlete, failed.test, failed.rawScore, failed.replacing)
+                    is FailedGridAction.Save -> saveScore(failed.athlete, failed.test, failed.rawScore, failed.replacing, failed.side)
                     is FailedGridAction.Delete -> retryDelete(failed)
                     null -> Unit
                 }
@@ -232,7 +246,23 @@ class TestingGridViewModel @Inject constructor(
         }
     }
 
-    private fun saveScore(athlete: Individual, test: FitnessTest, rawScore: Double, currentResult: TestResult?) {
+    /**
+     * The newest saved score this cell edits. For a bilateral test, only the chosen side's —
+     * pre-v18 rows with no side stay untouched rather than being silently reassigned to a leg.
+     */
+    private fun currentResultFor(athlete: Individual, test: FitnessTest, side: BodySide?): TestResult? {
+        val gridData = _uiState.value.gridData ?: return null
+        return if (side != null) gridData.resultBySide[Triple(athlete.id, test.id, side)]
+               else gridData.resultByAthleteAndTest[athlete.id to test.id]
+    }
+
+    private fun saveScore(
+        athlete: Individual,
+        test: FitnessTest,
+        rawScore: Double,
+        currentResult: TestResult?,
+        side: BodySide? = null
+    ) {
         if (_uiState.value.gridData == null) return
 
         // A fresh attempt supersedes any prior failure; clearing the editing cell
@@ -252,7 +282,8 @@ class TestingGridViewModel @Inject constructor(
                     testId = test.id,
                     rawScore = rawScore,
                     ageAtTime = ageYears,
-                    sex = fullAthlete.sex
+                    sex = fullAthlete.sex,
+                    side = side
                 )
 
                 // Only once the new score is stored does the one it replaces go. Deleting first
@@ -270,7 +301,7 @@ class TestingGridViewModel @Inject constructor(
                     it.copy(
                         errorMessage = e.message,
                         editingCell = null,
-                        failedAction = FailedGridAction.Save(athlete, test, rawScore, currentResult)
+                        failedAction = FailedGridAction.Save(athlete, test, rawScore, side, currentResult)
                     )
                 }
             }

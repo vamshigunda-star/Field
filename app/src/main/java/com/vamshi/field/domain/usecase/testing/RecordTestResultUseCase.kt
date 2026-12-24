@@ -4,6 +4,7 @@ import com.vamshi.field.domain.logging.AppLogger
 import com.vamshi.field.domain.logging.NoOpAppLogger
 import com.vamshi.field.domain.model.people.BiologicalSex
 import com.vamshi.field.domain.model.standards.InterpretationStrategy
+import com.vamshi.field.domain.model.testing.BodySide
 import com.vamshi.field.domain.model.testing.CaptureMethod
 import com.vamshi.field.domain.model.testing.TestResult
 import com.vamshi.field.domain.repository.StandardsRepository
@@ -29,8 +30,13 @@ class RecordTestResultUseCase @Inject constructor(
         // Pass an existing result's id and createdAt to correct it in place: saveResult replaces
         // by primary key, so the trial keeps its position and the percentile is recomputed.
         // Deleting and re-recording instead lost the trial when the new score failed validation.
-        resultId: String = UUID.randomUUID().toString(),
-        createdAt: Long = System.currentTimeMillis()
+        // Null = a new trial. A correction passes the existing row's id (see above).
+        resultId: String? = null,
+        createdAt: Long = System.currentTimeMillis(),
+        // LEFT/RIGHT for a bilateral test. Required for a new trial of one; forbidden on a
+        // single-score test. A correction may keep null: that is a result recorded before
+        // sides existed (DB v18), and nothing should guess which leg it was.
+        side: BodySide? = null
     ): TestResult {
         val test = standardsRepository.getTestById(testId)
         if (test == null) {
@@ -45,6 +51,12 @@ class RecordTestResultUseCase @Inject constructor(
             if (test.validMax != null && rawScore > test.validMax) {
                 throw IllegalArgumentException("Score $rawScore exceeds maximum valid value (${test.validMax}) for ${test.name}")
             }
+            if (test.isBilateral && side == null && resultId == null) {
+                throw IllegalArgumentException("Choose left or right for ${test.name}")
+            }
+            if (!test.isBilateral && side != null) {
+                throw IllegalArgumentException("${test.name} is a single-score test and has no side")
+            }
         }
 
         val percentileResult = when (test?.interpretationStrategy) {
@@ -57,7 +69,7 @@ class RecordTestResultUseCase @Inject constructor(
         }
 
         val result = TestResult(
-            id = resultId,
+            id = resultId ?: UUID.randomUUID().toString(),
             eventId = eventId,
             individualId = individualId,
             testId = testId,
@@ -67,7 +79,8 @@ class RecordTestResultUseCase @Inject constructor(
             classification = percentileResult?.classification,
             normVariantUsed = percentileResult?.variant,
             captureMethod = captureMethod,
-            createdAt = createdAt
+            createdAt = createdAt,
+            side = side
         )
         try {
             repository.saveResult(result)

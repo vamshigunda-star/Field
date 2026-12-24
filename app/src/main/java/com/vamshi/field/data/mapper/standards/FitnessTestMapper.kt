@@ -26,7 +26,8 @@ fun FitnessTestEntity.toDomain(): FitnessTest {
         } catch (_: Exception) { InterpretationStrategy.NORM_LOOKUP },
         calculationConfig = this.calculationConfig,
         youtubeId = this.youtubeId,
-        source = TestSource.from(this.source)
+        source = TestSource.from(this.source),
+        isBilateral = this.isBilateral
     )
 }
 
@@ -54,6 +55,7 @@ fun FitnessTest.toEntity(
         // NOTE: this resets isDeleted. Archiving goes through StandardsDao.archiveUserTest,
         // never through an upsert, so an archived test is never resurrected by a round trip.
         isDeleted = false,
-        source = this.source.name
+        source = this.source.name,
+        isBilateral = this.isBilateral
     )
 }

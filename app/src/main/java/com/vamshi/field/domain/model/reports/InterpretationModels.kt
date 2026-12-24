@@ -24,4 +24,8 @@ data class AthleteFlag(
     val testNames: List<String> = emptyList()
 )
 
-enum class FlagType { BELOW_HEALTHY, REGRESSION, ABSENT, MISSING_DATA }
+/**
+ * [ASYMMETRY]: the two sides of a bilateral test differ by at least
+ * [AsymmetryThresholds.FLAG_PERCENT]. A screening note, not a performance zone.
+ */
+enum class FlagType { BELOW_HEALTHY, REGRESSION, ABSENT, MISSING_DATA, ASYMMETRY }

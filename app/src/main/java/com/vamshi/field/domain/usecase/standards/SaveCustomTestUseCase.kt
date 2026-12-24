@@ -62,6 +62,7 @@ class SaveCustomTestUseCase @Inject constructor(
                 // Only meaningful for GROUP_START heats, which the authoring flow doesn't offer.
                 athletesPerHeat = null,
                 trialsPerAthlete = draft.trialsPerAthlete,
+                isBilateral = draft.isBilateral,
                 validMin = draft.validMin,
                 validMax = draft.validMax,
                 // Derived, never asked: with bands there is something to look up, without

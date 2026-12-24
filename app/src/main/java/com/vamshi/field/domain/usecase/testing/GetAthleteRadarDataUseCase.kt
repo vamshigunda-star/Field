@@ -2,6 +2,8 @@ package com.vamshi.field.domain.usecase.testing
 
 import com.vamshi.field.domain.logging.AppLogger
 import com.vamshi.field.domain.logging.NoOpAppLogger
+import com.vamshi.field.domain.model.reports.latestPerAthleteAndTest
+import com.vamshi.field.domain.model.reports.toReadings
 import com.vamshi.field.domain.model.standards.FitnessTest
 import com.vamshi.field.domain.model.standards.RadarAxis
 import com.vamshi.field.domain.repository.StandardsRepository
@@ -49,17 +51,20 @@ class GetAthleteRadarDataUseCase @Inject constructor(
      *   • categories with no data still render a 0-length spoke instead of
      *     being silently dropped from the chart.
      *
-     * Score = average percentile of the athlete's latest result per test in
-     * that category. Tests with a null percentile (no matching norm) are
-     * skipped so they don't drag the average toward zero.
+     * Score = average percentile of the athlete's latest **reading** per test in
+     * that category (see [toReadings]): the best trial of the latest session, and for
+     * a bilateral test the weaker side's best — so a two-sided test counts once, and a
+     * red leg isn't hidden behind a green one. It used to take the latest *row*, which
+     * meant the last (often tired) trial, and with sides would have kept whichever leg
+     * was saved last. Tests with a null percentile (no matching norm) are skipped so
+     * they don't drag the average toward zero.
      *
      * Categories and tests are read fresh on every call. They used to be memoised for the
      * life of the ViewModel, so a custom test created afterwards was missing from the map and
      * its results were dropped from the radar.
      */
     suspend operator fun invoke(individualId: String): AthleteRadarData = withContext(Dispatchers.IO) {
-        val latestResults = testingRepository
-            .getLatestResultPerTestForIndividual(individualId)
+        val allResults = testingRepository.getAllResultsForIndividual(individualId).first()
 
         val categories = standardsRepository.getAllCategories().first().sortedBy { it.sortOrder }
         // getAllTests() hides archived tests; their results still belong on the radar, so
@@ -67,9 +72,13 @@ class GetAthleteRadarDataUseCase @Inject constructor(
         val testMap: Map<String, FitnessTest> = standardsRepository.getAllTests().first()
             .associateBy { it.id }
             .let { live ->
-                val missing = latestResults.map { it.testId }.distinct().filterNot { it in live }
+                val missing = allResults.map { it.testId }.distinct().filterNot { it in live }
                 live + missing.mapNotNull { id -> standardsRepository.getTestById(id)?.let { id to it } }
             }
+        val latestResults = allResults
+            .toReadings { testMap[it]?.readingRules }
+            .latestPerAthleteAndTest()
+            .map { it.headline }
         val categoryMap = categories.associateBy { it.id }
         
         val testsByCategory = mutableMapOf<String, MutableList<Int>>()

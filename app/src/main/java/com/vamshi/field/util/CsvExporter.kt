@@ -1,5 +1,6 @@
 package com.vamshi.field.util
 
+import com.vamshi.field.domain.model.reports.toReadings
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -36,7 +37,7 @@ object CsvExporter {
         val safeLast = athlete.lastName.replace(Regex("[^a-zA-Z0-9_-]"), "")
         val safeFirst = athlete.firstName.replace(Regex("[^a-zA-Z0-9_-]"), "")
         val fileName = "Athlete_${safeLast}_${safeFirst}_Export.csv"
-        val header = "Test Name,Date,Score,Unit,Percentile,Classification\n"
+        val header = "Test Name,Side,Date,Score,Unit,Percentile,Classification\n"
 
         val df = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 
@@ -48,7 +49,7 @@ object CsvExporter {
             val percentile = result.percentile ?: ""
             val classification = result.classification ?: ""
 
-            "${escapeCsv(test?.name ?: "Unknown")},$date,$score,${escapeCsv(unit)},$percentile,${escapeCsv(classification)}"
+            "${escapeCsv(test?.name ?: "Unknown")},${result.side?.label.orEmpty()},$date,$score,${escapeCsv(unit)},$percentile,${escapeCsv(classification)}"
         }
 
         val csvData = header + content
@@ -58,7 +59,7 @@ object CsvExporter {
     fun exportEventResults(context: Context, eventName: String, results: List<Pair<Individual, TestResult>>, tests: Map<String, FitnessTest>) {
         val safeEvent = eventName.replace(Regex("[^a-zA-Z0-9_-]"), "_")
         val fileName = "Event_${safeEvent}_Export.csv"
-        val header = "Athlete Name,Test Name,Date,Score,Unit,Percentile,Classification\n"
+        val header = "Athlete Name,Test Name,Side,Date,Score,Unit,Percentile,Classification\n"
 
         val df = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 
@@ -70,11 +71,34 @@ object CsvExporter {
             val percentile = result.percentile ?: ""
             val classification = result.classification ?: ""
 
-            "${escapeCsv(athlete.fullName)},${escapeCsv(test?.name ?: "Unknown")},$date,$score,${escapeCsv(unit)},$percentile,${escapeCsv(classification)}"
+            "${escapeCsv(athlete.fullName)},${escapeCsv(test?.name ?: "Unknown")},${result.side?.label.orEmpty()},$date,$score,${escapeCsv(unit)},$percentile,${escapeCsv(classification)}"
         }
 
-        val csvData = header + content
+        val csvData = header + content + leftRightSummary(results, tests)
         downloadThenShare(context, fileName, csvData)
+    }
+
+    /**
+     * For bilateral tests: one line per athlete × test with each side's best trial, the headline
+     * (weaker side) and the difference, from the same TestReading rule the reports use. Empty when
+     * the event has no left/right results, so single-score exports are unchanged.
+     */
+    private fun leftRightSummary(results: List<Pair<Individual, TestResult>>, tests: Map<String, FitnessTest>): String {
+        val names = results.associate { it.first.id to it.first.fullName }
+        val readings = results.map { it.second }
+            .toReadings { tests[it]?.readingRules }
+            .filter { it.isSided }
+        if (readings.isEmpty()) return ""
+        val rows = readings.sortedBy { names[it.individualId] }.joinToString("\n") { r ->
+            val test = tests[r.testId]
+            val left = r.left?.best?.let { csvScore(it.rawScore, test) }.orEmpty()
+            val right = r.right?.best?.let { csvScore(it.rawScore, test) }.orEmpty()
+            val headline = csvScore(r.headline.rawScore, test)
+            val pct = r.asymmetry?.percent?.let { kotlin.math.round(it).toInt().toString() }.orEmpty()
+            val weaker = r.asymmetry?.weakerSide?.label.orEmpty()
+            "${escapeCsv(names[r.individualId] ?: "Unknown")},${escapeCsv(test?.name ?: "Unknown")},$left,$right,$headline,${escapeCsv(test?.unit.orEmpty())},$weaker,$pct"
+        }
+        return "\n\nLeft/right summary\nAthlete Name,Test Name,Left best,Right best,Score used (weaker side),Unit,Weaker side,Difference %\n$rows"
     }
 
     /** Saves the CSV to the device's public Downloads folder, then offers it via the share sheet. */

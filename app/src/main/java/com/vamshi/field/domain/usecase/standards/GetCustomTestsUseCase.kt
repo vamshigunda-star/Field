@@ -32,6 +32,7 @@ class GetCustomTestDraftUseCase @Inject constructor(
             description = test.description,
             measurementMethod = MeasurementMethod.from(test.inputParadigm, test.timingMode),
             trialsPerAthlete = test.trialsPerAthlete,
+            isBilateral = test.isBilateral,
             validMin = test.validMin,
             validMax = test.validMax,
             scoring = rebuildScoring(repository.getNormsForTest(test.id), test.isHigherBetter)

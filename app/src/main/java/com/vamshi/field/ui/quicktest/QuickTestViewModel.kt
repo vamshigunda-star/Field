@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.quicktest
 
+import com.vamshi.field.domain.model.testing.BodySide
 import com.vamshi.field.domain.model.standards.InputParadigm
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -37,8 +38,24 @@ data class RecordedTestResult(
     val rawScore: Double,
     val percentile: Int?,
     val classification: String?,
-    val inputParadigm: InputParadigm = InputParadigm.NUMERIC
+    val inputParadigm: InputParadigm = InputParadigm.NUMERIC,
+    // LEFT/RIGHT for a bilateral test: such a test has one entry per side.
+    val side: BodySide? = null
 )
+
+/**
+ * One entry per test: a bilateral test's weaker side (the same headline rule as the reports — see
+ * domain TestReading), anything else as recorded. Drives "N tests completed" and the average, so a
+ * two-sided test neither counts twice nor hides a weak leg.
+ */
+internal fun List<RecordedTestResult>.headlines(): List<RecordedTestResult> =
+    groupBy { it.testId }.map { (_, entries) ->
+        if (entries.size == 1) entries.single()
+        else entries.reduce { a, b ->
+            val aWorse = if (a.isHigherBetter) a.rawScore <= b.rawScore else a.rawScore >= b.rawScore
+            if (aWorse) a else b
+        }
+    }
 
 data class QuickTestUiState(
     val step: QuickTestStep = QuickTestStep.SETUP,
@@ -56,6 +73,8 @@ data class QuickTestUiState(
     val selectedTestIds: Set<String> = emptySet(),
     val selectedTests: List<FitnessTest> = emptyList(),
     val recordedResults: List<RecordedTestResult> = emptyList(),
+    // recordedResults reduced to one per test; kept in step by the ViewModel.
+    val headlineResults: List<RecordedTestResult> = emptyList(),
     val isSaving: Boolean = false,
     val isLoading: Boolean = true,
     val isDeleting: Boolean = false,
@@ -74,8 +93,8 @@ sealed interface QuickTestAction {
     data class OnToggleCategoryExpanded(val categoryId: String) : QuickTestAction
     data class OnToggleTest(val testId: String) : QuickTestAction
     data object OnConfirmSetup : QuickTestAction
-    data class OnSaveScore(val testId: String, val rawScore: Double) : QuickTestAction
-    data class OnDeleteScore(val testId: String) : QuickTestAction
+    data class OnSaveScore(val testId: String, val rawScore: Double, val side: BodySide? = null) : QuickTestAction
+    data class OnDeleteScore(val testId: String, val side: BodySide? = null) : QuickTestAction
     data object OnCompleteTest : QuickTestAction
     data object OnRequestDelete : QuickTestAction
     data object OnConfirmDelete : QuickTestAction
@@ -213,8 +232,8 @@ class QuickTestViewModel @Inject constructor(
                 }
                 confirmSetupAndProceed()
             }
-            is QuickTestAction.OnSaveScore -> saveScore(action.testId, action.rawScore)
-            is QuickTestAction.OnDeleteScore -> deleteScore(action.testId)
+            is QuickTestAction.OnSaveScore -> saveScore(action.testId, action.rawScore, action.side)
+            is QuickTestAction.OnDeleteScore -> deleteScore(action.testId, action.side)
             is QuickTestAction.OnCompleteTest -> {
                 if (_uiState.value.recordedResults.isEmpty()) {
                     _uiState.update { it.copy(errorMessage = "Enter a test result before completing this test.") }
@@ -256,7 +275,8 @@ class QuickTestViewModel @Inject constructor(
                         isDeleting = false,
                         step = QuickTestStep.SETUP,
                         selectedTestIds = emptySet(),
-                        recordedResults = emptyList()
+                        recordedResults = emptyList(),
+                        headlineResults = emptyList()
                     )
                 }
                 createdEventId = null
@@ -277,7 +297,7 @@ class QuickTestViewModel @Inject constructor(
         }
     }
 
-    private fun saveScore(testId: String, rawScore: Double) {
+    private fun saveScore(testId: String, rawScore: Double, side: BodySide?) {
         val state = _uiState.value
         val test = state.selectedTests.find { it.id == testId } ?: return
 
@@ -290,7 +310,7 @@ class QuickTestViewModel @Inject constructor(
                     val ageYears = athlete.currentAge.toFloat()
                     // Re-entering a score replaces the saved row (same id); a fresh id used to leave
                     // the old score in Room and in every report.
-                    val existingId = state.recordedResults.find { it.testId == testId }?.id
+                    val existingId = state.recordedResults.find { it.testId == testId && it.side == side }?.id
 
                     val result = if (existingId != null) {
                         recordResult(
@@ -300,7 +320,8 @@ class QuickTestViewModel @Inject constructor(
                             rawScore = rawScore,
                             ageAtTime = ageYears,
                             sex = athlete.sex,
-                            resultId = existingId
+                            resultId = existingId,
+                            side = side
                         )
                     } else {
                         recordResult(
@@ -309,7 +330,8 @@ class QuickTestViewModel @Inject constructor(
                             testId = test.id,
                             rawScore = rawScore,
                             ageAtTime = ageYears,
-                            sex = athlete.sex
+                            sex = athlete.sex,
+                            side = side
                         )
                     }
                     RecordedTestResult(
@@ -321,7 +343,8 @@ class QuickTestViewModel @Inject constructor(
                         inputParadigm = test.inputParadigm,
                         rawScore = rawScore,
                         percentile = result.percentile,
-                        classification = result.classification
+                        classification = result.classification,
+                        side = side
                     )
                 } else {
                     val age = state.guestAge.toDoubleOrNull() ?: 18.0
@@ -334,13 +357,14 @@ class QuickTestViewModel @Inject constructor(
                         inputParadigm = test.inputParadigm,
                         rawScore = rawScore,
                         percentile = pr?.percentile,
-                        classification = pr?.classification
+                        classification = pr?.classification,
+                        side = side
                     )
                 }
 
                 _uiState.update {
-                    val newResults = it.recordedResults.filter { r -> r.testId != testId } + recorded
-                    it.copy(recordedResults = newResults, isSaving = false)
+                    val newResults = it.recordedResults.filterNot { r -> r.testId == testId && r.side == side } + recorded
+                    it.copy(recordedResults = newResults, headlineResults = newResults.headlines(), isSaving = false)
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = e.message, isSaving = false) }
@@ -348,9 +372,9 @@ class QuickTestViewModel @Inject constructor(
         }
     }
 
-    private fun deleteScore(testId: String) {
+    private fun deleteScore(testId: String, side: BodySide?) {
         val state = _uiState.value
-        val existingResult = state.recordedResults.find { it.testId == testId } ?: return
+        val existingResult = state.recordedResults.find { it.testId == testId && it.side == side } ?: return
         
         viewModelScope.launch {
             try {
@@ -358,7 +382,8 @@ class QuickTestViewModel @Inject constructor(
                     testingRepository.deleteResultById(existingResult.id)
                 }
                 _uiState.update { 
-                    it.copy(recordedResults = it.recordedResults.filter { r -> r.testId != testId }) 
+                    val remaining = it.recordedResults.filterNot { r -> r.testId == testId && r.side == side }
+                    it.copy(recordedResults = remaining, headlineResults = remaining.headlines())
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = "Delete failed: ${e.message}") }

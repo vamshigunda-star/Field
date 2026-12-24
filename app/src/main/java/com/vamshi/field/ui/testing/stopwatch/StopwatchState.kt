@@ -37,7 +37,12 @@ data class StopwatchUiState(
     val showMissingEntriesDialog: Boolean = false,
     val editingAthleteId: String? = null,
     val editingResultId: String? = null,
-    val historicalResults: Map<String, List<com.vamshi.field.domain.model.testing.TestResult>> = emptyMap()
+    val historicalResults: Map<String, List<com.vamshi.field.domain.model.testing.TestResult>> = emptyMap(),
+    // Bilateral tests: the side being timed (null for single-score tests). Trials, the queue and
+    // completion all count this side only; the trial budget applies to each side.
+    val side: com.vamshi.field.domain.model.testing.BodySide? = null,
+    // Per-side progress for the picker, e.g. RIGHT -> "8/10" athletes done.
+    val sideProgress: Map<com.vamshi.field.domain.model.testing.BodySide, String> = emptyMap()
 ) {
     val hasPendingChanges: Boolean get() = pendingResults.isNotEmpty()
 }
@@ -124,6 +129,7 @@ sealed interface StopwatchAction {
     data object OnDismissMissingEntriesDialog : StopwatchAction
     data object OnSubmitPending : StopwatchAction
     data class OnToggleTimingMode(val mode: TimingMode) : StopwatchAction
+    data class OnSelectSide(val side: com.vamshi.field.domain.model.testing.BodySide) : StopwatchAction
 }
 
 sealed interface StopwatchUiEvent {

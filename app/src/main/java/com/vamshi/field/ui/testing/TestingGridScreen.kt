@@ -67,7 +67,7 @@ fun TestingGridScreen(
 
     if (uiState.showCompletionDialog) {
         val uniqueAthletesTested = uiState.gridData?.results?.map { it.individualId }?.distinct()?.size ?: 0
-        val totalResults = uiState.gridData?.results?.size ?: 0
+        val totalResults = uiState.gridData?.recordedCellCount ?: 0
 
         TestingCompleteDialog(
             athleteCount = uniqueAthletesTested,
@@ -174,7 +174,7 @@ private fun TestingGridContent(
             )
         },
         bottomBar = {
-            val totalResults = uiState.gridData?.results?.size ?: 0
+            val totalResults = uiState.gridData?.recordedCellCount ?: 0
             val hasResults = totalResults > 0
             val totalAthletes = uiState.gridData?.students?.size ?: 0
             val uniqueAthletesTested = remember(uiState.gridData?.results) {
@@ -272,6 +272,8 @@ private fun TestingGridContent(
             validMax = cell.test.validMax,
             stageLimits = com.vamshi.field.domain.model.standards.StageLimits.forTest(cell.test.id),
             currentResult = cell.currentResult,
+            side = cell.side,
+            onSideChange = { onAction(TestingGridAction.OnSelectEditingSide(it)) },
             onDismiss = { onAction(TestingGridAction.OnDismissEditing) },
             onSave = { score -> onAction(TestingGridAction.OnSaveScore(score)) },
             onDeleteSaved = {

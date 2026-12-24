@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.testing.stopwatch
 
+import com.vamshi.field.domain.model.testing.BodySide
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -79,6 +80,11 @@ class StopwatchViewModel @Inject constructor(
     private var heatsDone = false
     private var totalTrialsPerAthlete: Int = 0
 
+    // Bilateral tests time one side at a time. Null for a single-score test. Chosen from the DB on
+    // the first history emission (the side with fewer trials) unless the coach picks one first.
+    private var currentSide: BodySide? = null
+    private var sideChosen = false
+
     init {
         loadSession()
     }
@@ -89,6 +95,7 @@ class StopwatchViewModel @Inject constructor(
                 val session = stopwatchSessionUseCase(eventId, fitnessTestId, groupId)
                 val test = session.fitnessTest
                 fitnessTest = test
+                if (test.isBilateral) currentSide = BodySide.RIGHT
 
                 athletes = session.athletes
                 completionState = session.trialCounts.toMutableMap()
@@ -151,6 +158,13 @@ class StopwatchViewModel @Inject constructor(
                             .groupBy { it.individualId }
                         historyLoaded = true
                         _uiState.update { it.copy(historicalResults = historyMap) }
+                        if (currentSide != null && !sideChosen) {
+                            sideChosen = true
+                            val trials = results.filter { it.testId == fitnessTestId }
+                            val right = trials.count { it.side == BodySide.RIGHT }
+                            val left = trials.count { it.side == BodySide.LEFT }
+                            currentSide = if (left < right) BodySide.LEFT else BodySide.RIGHT
+                        }
                         refreshAfterResultsChanged()
                     }
                 }
@@ -162,14 +176,50 @@ class StopwatchViewModel @Inject constructor(
         }
     }
 
-    /** Every trial for [athleteId] this screen knows of: session copies win over DB copies, deletions removed. */
-    private fun trialsFor(athleteId: String): List<TestResult> {
+    /**
+     * Every trial for [athleteId] this screen knows of: session copies win over DB copies, deletions
+     * removed. For a bilateral test, only [side]'s trials — so the queue, trial numbers and completion
+     * below all work per side without knowing sides exist.
+     */
+    private fun trialsFor(athleteId: String, side: BodySide? = currentSide): List<TestResult> {
         val historical = _uiState.value.historicalResults[athleteId].orEmpty()
         val session = sessionResults[athleteId].orEmpty()
         return (session + historical)
             .distinctBy { it.id }
             .filterNot { it.id in deletedResultIds }
+            .filter { side == null || it.side == side }
             .sortedBy { it.createdAt }
+    }
+
+    private fun sideComplete(side: BodySide): Boolean = athletes.isNotEmpty() && athletes.all {
+        absentAthletes.contains(it.id) || trialsFor(it.id, side).size >= totalTrialsPerAthlete
+    }
+
+    private fun sideProgress(): Map<BodySide, String> {
+        if (currentSide == null) return emptyMap()
+        val present = athletes.filterNot { absentAthletes.contains(it.id) }
+        return BodySide.entries.associateWith { side ->
+            "${present.count { trialsFor(it.id, side).size >= totalTrialsPerAthlete }}/${present.size}"
+        }
+    }
+
+    /** Switch the side being timed. Refused mid-run or with unsaved heat times (they belong to this side). */
+    private fun selectSide(side: BodySide, announce: Boolean = false) {
+        if (currentSide == null || currentSide == side) return
+        val state = _uiState.value
+        if (state.stopwatchPhase == StopwatchPhase.RUNNING || state.pendingResults.isNotEmpty()) return
+        sideChosen = true
+        currentSide = side
+        heatsDone = false
+        _uiState.update { it.copy(lastTrial = null, isSessionComplete = false) }
+        refreshAfterResultsChanged()
+        if (state.mode == TimingMode.GROUP_START) {
+            currentHeatIndex = findFirstIncompleteHeatIndex()
+            _uiState.update { it.copy(heatAthletes = buildHeatAthletesList(), currentHeatNumber = currentHeatIndex + 1) }
+        }
+        if (announce) {
+            viewModelScope.launch { _uiEvents.send(StopwatchUiEvent.ShowSnackbar("${side.opposite.label} side done — now timing ${side.label.lowercase()}")) }
+        }
     }
 
     private fun recomputeCompletionState() {
@@ -287,6 +337,7 @@ class StopwatchViewModel @Inject constructor(
             }
             is StopwatchAction.OnDismissDiscard -> _uiState.update { it.copy(showDiscardDialog = false) }
             is StopwatchAction.OnToggleTimingMode -> handleToggleTimingMode(action.mode)
+            is StopwatchAction.OnSelectSide -> selectSide(action.side)
             is StopwatchAction.OnNavigateBack -> Unit
         }
     }
@@ -422,7 +473,8 @@ class StopwatchViewModel @Inject constructor(
             try {
                 val saved = recordResult(
                     eventId, selectedId, fitnessTestId, rawScore,
-                    athlete.currentAge.toFloat(), athlete.sex, CaptureMethod.STOPWATCH
+                    athlete.currentAge.toFloat(), athlete.sex, CaptureMethod.STOPWATCH,
+                    side = currentSide
                 )
                 sessionResults.getOrPut(selectedId) { mutableListOf() }.add(saved)
                 if (!historyLoaded) completionState[selectedId] = (completionState[selectedId] ?: 0) + 1
@@ -503,14 +555,26 @@ class StopwatchViewModel @Inject constructor(
             // Group Heats is also complete once the last heat has been run, even with athletes
             // left as pending through the Missing Entries dialog.
             val heatsExhausted = state.mode == TimingMode.GROUP_START && heatsDone
+            // A bilateral session is only complete once the other side is done too.
+            val otherSideDone = currentSide?.let { sideComplete(it.opposite) } ?: true
             state.copy(
+                side = currentSide,
+                sideProgress = sideProgress(),
                 athleteCount = athletes.size,
                 totalCount = newTotalCount,
                 completedCount = completedTrials,
                 absentCount = absentAthletes.size,
                 pendingReviewCount = pendingReview,
-                isSessionComplete = (allAccountedFor && state.pendingResults.isEmpty()) || heatsExhausted
+                isSessionComplete = ((allAccountedFor && state.pendingResults.isEmpty()) || heatsExhausted) && otherSideDone
             )
+        }
+        // This side finished, the other still to run: move on to it rather than ending the session.
+        val side = currentSide
+        if (side != null && _uiState.value.pendingResults.isEmpty() && historyLoaded &&
+            (sideComplete(side) || (_uiState.value.mode == TimingMode.GROUP_START && heatsDone)) &&
+            !sideComplete(side.opposite)
+        ) {
+            selectSide(side.opposite, announce = true)
         }
     }
 
@@ -585,7 +649,8 @@ class StopwatchViewModel @Inject constructor(
                     eventId, athleteId, fitnessTestId, rawScore,
                     existing.ageAtTime, athlete.sex, existing.captureMethod,
                     resultId = existing.id,
-                    createdAt = existing.createdAt
+                    createdAt = existing.createdAt,
+                    side = existing.side
                 )
                 // Replace at the same index: trials saved within one millisecond share a createdAt,
                 // and the sort is stable, so list order is the tiebreak.
@@ -686,7 +751,9 @@ class StopwatchViewModel @Inject constructor(
         val next = nextIncompleteHeatIndex(from = currentHeatIndex + 1)
         if (next == null) {
             heatsDone = true
-            _uiState.update { state -> state.copy(isSessionComplete = true) }
+            val otherSideLeft = currentSide?.let { !sideComplete(it.opposite) } ?: false
+            if (otherSideLeft) recomputeSummaryCounts()   // switches to the other side
+            else _uiState.update { state -> state.copy(isSessionComplete = true) }
         } else {
             currentHeatIndex = next
             _uiState.update { state ->
@@ -712,7 +779,8 @@ class StopwatchViewModel @Inject constructor(
                     val athlete = athletes.find { it.id == athleteId } ?: continue
                     val saved = recordResult(
                         eventId, athleteId, fitnessTestId, rawScore,
-                        athlete.currentAge.toFloat(), athlete.sex, CaptureMethod.STOPWATCH
+                        athlete.currentAge.toFloat(), athlete.sex, CaptureMethod.STOPWATCH,
+                        side = currentSide
                     )
                     sessionResults.getOrPut(athleteId) { mutableListOf() }.add(saved)
                     if (!historyLoaded) completionState[athleteId] = (completionState[athleteId] ?: 0) + 1

@@ -57,6 +57,21 @@ class BackupJsonContractTest {
     }
 
     @Test
+    fun `left-right fields round-trip and are absent from older backups`() {
+        // v1 backups predate sides: both fields read as null, which restore maps to "no side".
+        val old = gson.fromJson(fixture(), BackupPayload::class.java)
+        assertNull(old.testResults.single().side)
+        assertNull(old.customTests.orEmpty().single().isBilateral)
+
+        val root = JsonParser.parseString(fixture()).asJsonObject
+        root.getAsJsonArray("testResults").single().asJsonObject.addProperty("side", "LEFT")
+        root.getAsJsonArray("customTests").single().asJsonObject.addProperty("isBilateral", true)
+        val payload = gson.fromJson(gson.toJson(gson.fromJson(root, BackupPayload::class.java)), BackupPayload::class.java)
+        assertEquals("LEFT", payload.testResults.single().side)
+        assertEquals(true, payload.customTests.orEmpty().single().isBilateral)
+    }
+
+    @Test
     fun `serialized keys match the fixture keys`() {
         // Round-trip guards the write side: a field added or renamed on the DTO changes what
         // toJson emits, so the top-level key set must stay a superset of the v1 format.

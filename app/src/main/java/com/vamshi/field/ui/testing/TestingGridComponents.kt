@@ -1,5 +1,7 @@
 package com.vamshi.field.ui.testing
 
+import com.vamshi.field.domain.model.testing.BodySide
+import com.vamshi.field.ui.components.SidePicker
 import com.vamshi.field.domain.model.standards.InputParadigm
 import com.vamshi.field.domain.model.standards.scoreInputText
 import com.vamshi.field.domain.model.standards.parseScore
@@ -262,7 +264,7 @@ fun LiveEntryPhase(
         TestingProgressBanner(
             totalAthletes = gridData.students.size,
             testedAthletes = testedAthletesForCurrentTest,
-            totalTestsCompleted = gridData.results.size
+            totalTestsCompleted = gridData.recordedCellCount
         )
 
         // Test-Centric Tabs
@@ -316,6 +318,21 @@ fun LiveEntryPhase(
                     test = selectedTest,
                     savedResult = savedResult,
                     isFailed = isFailed,
+                    sideResults = if (selectedTest.isBilateral) {
+                        gridData.resultBySide[Triple(athlete.id, selectedTest.id, BodySide.LEFT)] to
+                            gridData.resultBySide[Triple(athlete.id, selectedTest.id, BodySide.RIGHT)]
+                    } else null,
+                    onSideClick = { testToLog, side ->
+                        // A timed test with trials left on that side goes to the stopwatch, which
+                        // picks the side with fewer trials and lets the coach switch.
+                        val sideTrials = gridData.trialCountBySide[Triple(athlete.id, testToLog.id, side)] ?: 0
+                        val manual = uiState.testCapturePreferences[testToLog.id] == CaptureMethodPreference.MANUAL
+                        if (testToLog.canUseStopwatch && !manual && sideTrials < testToLog.trialsPerAthlete) {
+                            handleCellAction(testToLog, athlete, eventId, groupId, uiState, onAction)
+                        } else {
+                            onAction(TestingGridAction.OnStartEditing(athlete, testToLog, side))
+                        }
+                    },
                     onCellClick = { testToLog ->
                         Log.d("TestingGridComponents", "Cell clicked for athlete ${athlete.id}, test ${testToLog.id}")
                         val trialsLeft = testToLog.canUseStopwatch &&
@@ -390,6 +407,9 @@ fun AthleteRow(
     savedResult: TestResult?,
     modifier: Modifier = Modifier,
     isFailed: Boolean = false,
+    // (left, right) newest score per side for a bilateral test; null draws the single cell.
+    sideResults: Pair<TestResult?, TestResult?>? = null,
+    onSideClick: (FitnessTest, BodySide) -> Unit = { _, _ -> },
     onCellClick: (FitnessTest) -> Unit,
     onCellLongPress: (FitnessTest) -> Unit,
     onAthleteClick: () -> Unit
@@ -452,7 +472,24 @@ fun AthleteRow(
             Spacer(modifier = Modifier.width(12.dp))
             
             // Score Input / Display
-            Box(modifier = Modifier.width(130.dp)) {
+            if (sideResults != null) {
+                // Bilateral: two halves, each coloured by its own side's percentile. Long-press
+                // edits that side's saved score.
+                Row(modifier = Modifier.width(150.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(BodySide.LEFT to sideResults.first, BodySide.RIGHT to sideResults.second).forEach { (side, result) ->
+                        Box(modifier = Modifier.weight(1f)) {
+                            ScoreCell(
+                                savedResult = result,
+                                inputParadigm = test.inputParadigm,
+                                onClick = { onSideClick(test, side) },
+                                onLongPress = { onSideClick(test, side) },
+                                isFailed = isFailed,
+                                sideLabel = side.shortLabel
+                            )
+                        }
+                    }
+                }
+            } else Box(modifier = Modifier.width(130.dp)) {
                 ScoreCell(
                     savedResult = savedResult,
                     inputParadigm = test.inputParadigm,
@@ -472,7 +509,9 @@ fun ScoreCell(
     inputParadigm: InputParadigm,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
-    isFailed: Boolean = false
+    isFailed: Boolean = false,
+    // "L" / "R" on one half of a bilateral cell.
+    sideLabel: String? = null
 ) {
     val isDark = isSystemInDarkTheme()
     // Zone colours come from the shared mapping so the grid agrees with the reports.
@@ -503,6 +542,15 @@ fun ScoreCell(
             modifier = Modifier.fillMaxSize().resultEntrance(savedResult?.rawScore),
             contentAlignment = Alignment.Center
         ) {
+            if (sideLabel != null) {
+                Text(
+                    sideLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor.copy(alpha = 0.7f),
+                    modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 3.dp)
+                )
+            }
             if (isFailed) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(
@@ -546,7 +594,7 @@ fun ScoreCell(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        "Enter Result",
+                        if (sideLabel != null) "Enter" else "Enter Result",
                         color = MaterialTheme.colorScheme.primary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
@@ -570,7 +618,10 @@ fun ScoreEntryDialog(
     onDeleteSaved: () -> Unit,
     validMin: Double? = null,
     validMax: Double? = null,
-    stageLimits: com.vamshi.field.domain.model.standards.StageLimits? = null
+    stageLimits: com.vamshi.field.domain.model.standards.StageLimits? = null,
+    // Bilateral tests: the side being recorded, and how to switch it. Null hides the picker.
+    side: BodySide? = null,
+    onSideChange: (BodySide) -> Unit = {}
 ) {
     // Long runs can be typed as "4:32"; the score is still saved in seconds.
     val offersMinutes = inputParadigm == InputParadigm.CHRONO && TimeEntry.offersMinutes(unit, validMax)
@@ -580,7 +631,7 @@ fun ScoreEntryDialog(
         )
     }
     // Saveable so half-typed digits survive rotation and the coach switching apps.
-    var scoreText by rememberSaveable(athleteName, currentResult?.id) {
+    var scoreText by rememberSaveable(athleteName, currentResult?.id, side) {
         mutableStateOf(currentResult?.let { scoreInputText(it.rawScore, inputParadigm, timeMode) } ?: "")
     }
     val scrollState = rememberScrollState()
@@ -610,6 +661,9 @@ fun ScoreEntryDialog(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(athleteName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("$testName • $unit", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (side != null) {
+                    SidePicker(selected = side, onSelect = onSideChange, modifier = Modifier.fillMaxWidth())
                 }
                 if (offersMinutes) {
                     TimeEntryModeToggle(

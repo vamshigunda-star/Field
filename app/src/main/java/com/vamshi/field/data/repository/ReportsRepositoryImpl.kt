@@ -40,11 +40,14 @@ class ReportsRepositoryImpl @Inject constructor(
         people.getAllGroups(),
         people.getAllIndividuals(),
         testing.getAllEvents(),
-        testing.getAllLatestResults(),
         testing.getAllResults()
-    ) { groups, individuals, events, allLatestResults, allResults ->
+    ) { groups, individuals, events, allResults ->
         val groupMap = groups.associateBy { it.id }
-        val latestByAthlete = allLatestResults.groupBy { it.individualId }
+        val allTestsMap = standards.getAllTests().first().associateBy { it.id }
+        val allReadings = readingsOf(allResults, allTestsMap.values)
+        // Each athlete's newest reading per test, as its headline (best trial; weaker side).
+        val latestByAthlete = allReadings.latestPerAthleteAndTest()
+            .groupBy({ it.individualId }, { it.headline })
         val allResultsByAthlete = allResults.groupBy { it.individualId }
         val eventsByGroup = events.groupBy { it.groupId }
 
@@ -86,12 +89,12 @@ class ReportsRepositoryImpl @Inject constructor(
             }
             val latestSession = eventsByGroup[g.id]?.firstOrNull()
             if (latestSession != null && members.isNotEmpty()) {
-                flags += computeGroupFlagsInMemory(g, members, latestSession, allResults).filter { it.type != FlagType.MISSING_DATA }
+                flags += computeGroupFlagsInMemory(g, members, latestSession, allReadings, allTestsMap)
+                    .filter { it.type != FlagType.MISSING_DATA }
             }
         }
 
         // 4. Group-scoped MISSING_DATA per athlete (only tests conducted by athlete's groups)
-        val allTestsMap = standards.getAllTests().first().associateBy { it.id }
 
         for (ind in individuals) {
             val gids = athleteGroupMap[ind.id].orEmpty()
@@ -183,13 +186,12 @@ class ReportsRepositoryImpl @Inject constructor(
         val testMap = allTests.associateBy { it.id }
         val allEventsMap = allEvents.associateBy { it.id }
 
-        // Distribution from latest results
+        val allReadings = readingsOf(allResultsInDb, allTests)
+        val latestReadings = allReadings.latestPerAthleteAndTest()
+
+        // Distribution from each athlete's latest reading per test
         val athleteAvgs = distinctAthletes.map { ind ->
-            val latest = allResultsInDb
-                .filter { it.individualId == ind.id }
-                .groupBy { it.testId }
-                .map { (_, list) -> list.maxBy { it.createdAt } }
-            calculateAthleteSessionAvg(latest)
+            calculateAthleteSessionAvg(latestReadings.filter { it.individualId == ind.id }.map { it.headline })
         }
         val distribution = calculateGroupDistribution(athleteAvgs)
 
@@ -199,7 +201,7 @@ class ReportsRepositoryImpl @Inject constructor(
             val results = resultsForTheseSessions.filter { it.eventId == ev.id }
             val testsWithResults = results.map { it.testId }.distinct()
             val tested = results.map { it.individualId }.distinct().size
-            val flags = computeSessionFlagCountInMemory(group, distinctAthletes, ev, results, allResultsInDb)
+            val flags = computeSessionFlagCountInMemory(group, distinctAthletes, ev, allReadings, testMap)
             SessionRow(
                 event = ev,
                 testCount = testsWithResults.size,
@@ -209,12 +211,13 @@ class ReportsRepositoryImpl @Inject constructor(
             )
         }
 
-        // Per-test trend strips
-        val relevantResults = allResultsInDb.filter { it.individualId in athleteIds }
-        val byTest = relevantResults.groupBy { it.testId }
-        val trends = byTest.mapNotNull { (testId, testResults) ->
+        // Per-test trend strips: mean of one reading per athlete per session (it used to average
+        // every trial row, so an athlete with three trials counted three times).
+        val relevantReadings = allReadings.filter { it.individualId in athleteIds }
+        val byTest = relevantReadings.groupBy { it.testId }
+        val trends = byTest.mapNotNull { (testId, testReadings) ->
             val test = testMap[testId] ?: return@mapNotNull null
-            val groupedByDate = testResults.groupBy { r -> allEventsMap[r.eventId]?.date }
+            val groupedByDate = testReadings.groupBy { r -> allEventsMap[r.eventId]?.date }
             val pts = groupedByDate.mapNotNull { (date, items) ->
                 if (date == null) return@mapNotNull null
                 val pctiles = items.mapNotNull { it.percentile }
@@ -252,13 +255,15 @@ class ReportsRepositoryImpl @Inject constructor(
         val distinctSessions = sessions.distinctBy { it.id }.sortedBy { it.date }
         val distinctTests = tests.distinctBy { it.id }
 
-        // Deduplicate session results: latest per athlete/test
-        val deduplicatedSessionResults = sessionResults
-            .filter { r -> distinctAthletes.any { a -> a.id == r.individualId } }
-            .groupBy { it.individualId to it.testId }
-            .map { (_, results) -> results.maxBy { it.createdAt } }
+        val athleteIdSet = distinctAthletes.map { it.id }.toSet()
+        val testById = distinctTests.associateBy { it.id }
+        val allReadings = readingsOf(allResults, distinctTests)
+        // One reading per athlete per test in this session: best trial, weaker side.
+        val sessionReadings = readingsOf(sessionResults, distinctTests)
+            .filter { it.individualId in athleteIdSet }
 
-        val groupFlagsByAthlete = computeGroupFlagsInMemory(group, distinctAthletes, event, allResults).groupBy { it.individualId }
+        val groupFlagsByAthlete = computeGroupFlagsInMemory(group, distinctAthletes, event, allReadings, testById)
+            .groupBy { it.individualId }
 
         // Build leaderboard per test with delta vs prior session for that athlete/test
         val athleteNameById = distinctAthletes.associateBy({ it.id }, { it.fullName })
@@ -270,13 +275,12 @@ class ReportsRepositoryImpl @Inject constructor(
             val rows = mutableListOf<LeaderboardRow>()
             val testedIds = mutableSetOf<String>()
 
-            val testResults = deduplicatedSessionResults.filter { it.testId == test.id }
-            for (r in testResults) {
+            val testReadings = sessionReadings.filter { it.testId == test.id }
+            for (reading in testReadings) {
+                val r = reading.headline
                 testedIds += r.individualId
                 val curPct = r.percentile
-                val prevPct = allResults
-                    .filter { it.individualId == r.individualId && it.testId == test.id && it.createdAt < event.date }
-                    .maxByOrNull { it.createdAt }?.percentile
+                val prevPct = previousHeadline(allReadings, r.individualId, test.id, event.date)?.percentile
                 val delta = if (curPct != null && prevPct != null) curPct - prevPct else null
                 rows += LeaderboardRow(
                     rank = 0,
@@ -289,7 +293,8 @@ class ReportsRepositoryImpl @Inject constructor(
                     classificationLabel = r.classification,
                     deltaPercentile = delta,
                     flagged = groupFlagsByAthlete.containsKey(r.individualId),
-                    inputParadigm = test.inputParadigm
+                    inputParadigm = test.inputParadigm,
+                    sides = reading.sideBreakdown()
                 )
             }
             val sorted = if (test.isHigherBetter)
@@ -324,12 +329,9 @@ class ReportsRepositoryImpl @Inject constructor(
         for (test in distinctTests) {
             val byEvent = mutableListOf<Pair<Long, Float>>()
             for (ev in distinctSessions) {
-                val eventResults = allResults
-                    .filter { it.eventId == ev.id && it.testId == test.id && distinctAthletes.any { a -> a.id == it.individualId } }
-                val uniqueAthleteResults = eventResults.groupBy { it.individualId }
-                    .map { (_, list) -> list.maxBy { it.createdAt } }
-
-                val pctiles = uniqueAthleteResults.mapNotNull { it.percentile }
+                val pctiles = allReadings
+                    .filter { it.eventId == ev.id && it.testId == test.id && it.individualId in athleteIdSet }
+                    .mapNotNull { it.percentile }
                 if (pctiles.isNotEmpty()) {
                     byEvent += ev.date to pctiles.average().toFloat()
                 }
@@ -346,7 +348,7 @@ class ReportsRepositoryImpl @Inject constructor(
             absentByTest = absentByTest,
             missingByTest = missingByTest,
             groupTrendByTest = trendByTest,
-            athletesTested = deduplicatedSessionResults.map { it.individualId }.distinct().size,
+            athletesTested = sessionReadings.map { it.individualId }.distinct().size,
             totalAthletes = distinctAthletes.size
         )
     }
@@ -366,16 +368,17 @@ class ReportsRepositoryImpl @Inject constructor(
         val ctxEvent = (contextSessionId?.let { cid -> allEvents.find { it.id == cid } })
             ?: allResults.maxByOrNull { it.createdAt }?.let { r -> allEvents.find { it.id == r.eventId } }
 
-        val deduplicatedAllResults = allResults.groupBy { it.testId to it.eventId }
-            .map { (_, list) -> list.maxBy { it.createdAt } }
+        // One reading per test per session: best trial, weaker side of a bilateral test.
+        val allReadings = readingsOf(allResults, allTests)
 
-        val sessionResults = if (ctxEvent != null) deduplicatedAllResults.filter { it.eventId == ctxEvent.id } else emptyList()
-        val sessionAvg = calculateAthleteSessionAvg(sessionResults)
+        val sessionReadings = if (ctxEvent != null) allReadings.filter { it.eventId == ctxEvent.id } else emptyList()
+        val sessionAvg = calculateAthleteSessionAvg(sessionReadings.map { it.headline })
 
-        val resultsByTest = deduplicatedAllResults.groupBy { it.testId }
-        val tiles = resultsByTest.mapNotNull { (testId, results) ->
+        val readingsByTest = allReadings.groupBy { it.testId }
+        val tiles = readingsByTest.mapNotNull { (testId, readings) ->
             val test = testMap[testId] ?: return@mapNotNull null
-            val sorted = results.sortedBy { it.createdAt }
+            val sortedReadings = readings.sortedBy { it.recordedAt }
+            val sorted = sortedReadings.map { it.headline }
             val latest = sorted.lastOrNull()
             val previous = if (sorted.size >= 2) sorted[sorted.size - 2] else null
             val latestPct = latest?.percentile
@@ -387,7 +390,8 @@ class ReportsRepositoryImpl @Inject constructor(
                 classification = classifyPercentile(latest?.percentile),
                 sparkline = normalizeForSparkline(sorted.map { it.rawScore }, test.isHigherBetter),
                 rawSparkline = sorted.map { it.rawScore },
-                deltaPercentile = deltaPct
+                deltaPercentile = deltaPct,
+                sides = sortedReadings.lastOrNull()?.sideBreakdown()
             )
         }.sortedBy { it.test.name }
 
@@ -420,7 +424,7 @@ class ReportsRepositoryImpl @Inject constructor(
                 .filter { it.groupId == g.id }
                 .maxByOrNull { it.date }
             if (latestSession != null) {
-                flags += computeSingleAthleteFlagsInMemory(g, athlete, latestSession, allResults)
+                flags += computeSingleAthleteFlagsInMemory(g, athlete, latestSession, allReadings, testMap)
                     .filter { it.type != FlagType.MISSING_DATA }
             }
         }
@@ -444,7 +448,7 @@ class ReportsRepositoryImpl @Inject constructor(
             groups = groups,
             contextSession = ctxEvent,
             athleteSessionAvgPctile = sessionAvg,
-            sessionTestCount = sessionResults.size,
+            sessionTestCount = sessionReadings.size,
             tiles = tiles,
             flags = flags.distinctBy { it.type to it.message },
             outstandingTests = outstanding
@@ -469,7 +473,9 @@ class ReportsRepositoryImpl @Inject constructor(
         val sortedHistory = history.sortedBy { it.createdAt }
 
         val attempts = sortedHistory.mapIndexed { idx, r ->
-            val prev = if (idx == 0) null else sortedHistory[idx - 1]
+            // Compare like with like: a left trial against the previous left trial, never
+            // against the right leg recorded a moment earlier.
+            val prev = sortedHistory.subList(0, idx).lastOrNull { it.side == r.side }
             val deltaRaw = prev?.let { r.rawScore - it.rawScore }
             val curPct = r.percentile
             val prevPct = prev?.percentile
@@ -485,7 +491,8 @@ class ReportsRepositoryImpl @Inject constructor(
                 classification = classifyPercentile(curPct),
                 classificationLabel = r.classification,
                 deltaRaw = deltaRaw,
-                deltaPercentile = deltaPct
+                deltaPercentile = deltaPct,
+                side = r.side
             )
         }
 
@@ -524,6 +531,9 @@ class ReportsRepositoryImpl @Inject constructor(
             athlete = athlete,
             test = test,
             attempts = attempts,
+            attemptsBySide = if (test.isBilateral) {
+                attempts.filter { it.side != null }.groupBy { it.side!! }
+            } else emptyMap(),
             bandsByDate = bands,
             peerLeaderboard = peer,
             contextSession = ctxEvent
@@ -543,18 +553,63 @@ class ReportsRepositoryImpl @Inject constructor(
         return out
     }
 
+    /**
+     * Every report reduces trial rows through [toReadings] (domain/model/reports/TestReading.kt):
+     * one reading per athlete × test × session, its headline being the best trial — or, for a
+     * bilateral test, the weaker side's best. Screens used to pick "latest row" or "best row" each
+     * their own way, and with two sides per test either rule silently kept one leg.
+     *
+     * [knownTests] supplies direction and range; anything it lacks (an archived test) is looked
+     * up through getTestById, which doesn't filter archived rows.
+     */
+    private suspend fun readingsOf(results: List<TestResult>, knownTests: Collection<FitnessTest>): List<TestReading> {
+        if (results.isEmpty()) return emptyList()
+        val rules = HashMap<String, ReadingRules>()
+        knownTests.forEach { rules[it.id] = it.readingRules }
+        results.map { it.testId }.distinct().filterNot { it in rules }.forEach { id ->
+            standards.getTestById(id)?.let { rules[id] = it.readingRules }
+        }
+        return results.toReadings { rules[it] }
+    }
+
+    /** Headline of the athlete's most recent reading of [testId] recorded before [before]. */
+    private fun previousHeadline(readings: List<TestReading>, athleteId: String, testId: String, before: Long): TestResult? =
+        readings.filter { it.individualId == athleteId && it.testId == testId && it.recordedAt < before }
+            .maxByOrNull { it.recordedAt }?.headline
+
+    /** One flag per bilateral test whose left/right gap reaches [AsymmetryThresholds.FLAG_PERCENT]. */
+    private fun asymmetryFlags(
+        group: Group,
+        athleteNames: Map<String, String>,
+        readings: List<TestReading>,
+        tests: Map<String, FitnessTest>
+    ): List<AthleteFlag> = readings.mapNotNull { reading ->
+        val asym = reading.asymmetry ?: return@mapNotNull null
+        if (asym.level != AsymmetryLevel.FLAG) return@mapNotNull null
+        val test = tests[reading.testId]
+        val testName = test?.name ?: "a test"
+        AthleteFlag(
+            individualId = reading.individualId,
+            athleteName = athleteNames[reading.individualId] ?: "Unknown",
+            groupId = group.id,
+            groupName = group.name,
+            type = FlagType.ASYMMETRY,
+            message = "${asym.describe(test?.unit.orEmpty())} on $testName",
+            testId = reading.testId,
+            testName = testName
+        )
+    }
+
     private suspend fun computeSingleAthleteFlagsInMemory(
         group: Group,
         athlete: Individual,
         latestSession: TestingEvent,
-        allResults: List<TestResult>
+        allReadings: List<TestReading>,
+        tests: Map<String, FitnessTest>
     ): List<AthleteFlag> {
-        val latestResults = allResults
-            .filter { it.eventId == latestSession.id && it.individualId == athlete.id }
-            .groupBy { it.testId }
-            .map { (_, list) -> list.maxBy { it.createdAt } }
+        val latestReadings = allReadings.filter { it.eventId == latestSession.id && it.individualId == athlete.id }
 
-        if (latestResults.isEmpty()) {
+        if (latestReadings.isEmpty()) {
             return listOf(
                 AthleteFlag(
                     individualId = athlete.id,
@@ -568,43 +623,37 @@ class ReportsRepositoryImpl @Inject constructor(
         }
 
         val prevMap = mutableMapOf<Pair<String, String>, TestResult>()
-        for (r in latestResults) {
-            val prev = allResults
-                .filter { it.individualId == athlete.id && it.testId == r.testId && it.createdAt < latestSession.date }
-                .maxByOrNull { it.createdAt } ?: continue
+        for (r in latestReadings) {
+            val prev = previousHeadline(allReadings, athlete.id, r.testId, latestSession.date) ?: continue
             prevMap[athlete.id to r.testId] = prev
         }
 
         return getAthleteFlags(
             groupId = group.id,
             groupName = group.name,
-            latestSessionResults = latestResults,
+            latestSessionResults = latestReadings.map { it.headline },
             previousSessionResultsByAthleteAndTest = prevMap,
             athletesInGroup = listOf(athlete.id to athlete.fullName),
             expectedTestsByAthlete = emptyMap()
-        )
+        ) + asymmetryFlags(group, mapOf(athlete.id to athlete.fullName), latestReadings, tests)
     }
 
     private suspend fun computeGroupFlagsInMemory(
         group: Group,
         athletes: List<Individual>,
         latestSession: TestingEvent,
-        allResults: List<TestResult>
+        allReadings: List<TestReading>,
+        tests: Map<String, FitnessTest>
     ): List<AthleteFlag> {
         if (athletes.isEmpty()) return emptyList()
         val athleteIds = athletes.map { it.id }.toSet()
-        val latestResults = allResults
-            .filter { it.eventId == latestSession.id && it.individualId in athleteIds }
-            .groupBy { it.individualId to it.testId }
-            .map { (_, list) -> list.maxBy { it.createdAt } }
+        val latestReadings = allReadings.filter { it.eventId == latestSession.id && it.individualId in athleteIds }
 
         val prevMap = mutableMapOf<Pair<String, String>, TestResult>()
-        val distinctTestsInEvent = latestResults.map { it.testId }.distinct()
+        val distinctTestsInEvent = latestReadings.map { it.testId }.distinct()
         for (a in athletes) {
             for (testId in distinctTestsInEvent) {
-                val prev = allResults
-                    .filter { it.individualId == a.id && it.testId == testId && it.createdAt < latestSession.date }
-                    .maxByOrNull { it.createdAt } ?: continue
+                val prev = previousHeadline(allReadings, a.id, testId, latestSession.date) ?: continue
                 prevMap[a.id to testId] = prev
             }
         }
@@ -616,47 +665,21 @@ class ReportsRepositoryImpl @Inject constructor(
         return getAthleteFlags(
             groupId = group.id,
             groupName = group.name,
-            latestSessionResults = latestResults,
+            latestSessionResults = latestReadings.map { it.headline },
             previousSessionResultsByAthleteAndTest = prevMap,
             athletesInGroup = athletes.map { it.id to it.fullName },
             expectedTestsByAthlete = expected
-        )
+        ) + asymmetryFlags(group, athletes.associate { it.id to it.fullName }, latestReadings, tests)
     }
 
     private suspend fun computeSessionFlagCountInMemory(
         group: Group,
         athletes: List<Individual>,
         event: TestingEvent,
-        eventResults: List<TestResult>,
-        allResults: List<TestResult>
-    ): Int {
-        val athleteIds = athletes.map { it.id }.toSet()
-        val deduplicatedResults = eventResults
-            .filter { it.individualId in athleteIds }
-            .groupBy { it.individualId to it.testId }
-            .map { (_, list) -> list.maxBy { it.createdAt } }
-        val prev = mutableMapOf<Pair<String, String>, TestResult>()
-        val distinctTestsInEvent = deduplicatedResults.map { it.testId }.distinct()
-        for (a in athletes) {
-            for (testId in distinctTestsInEvent) {
-                val p = allResults
-                    .filter { it.individualId == a.id && it.testId == testId && it.createdAt < event.date }
-                    .maxByOrNull { it.createdAt } ?: continue
-                prev[a.id to testId] = p
-            }
-        }
-        val expected = athletes.associate { a ->
-            a.id to distinctTestsInEvent.toSet()
-        }
-        return getAthleteFlags(
-            groupId = group.id,
-            groupName = group.name,
-            latestSessionResults = deduplicatedResults,
-            previousSessionResultsByAthleteAndTest = prev,
-            athletesInGroup = athletes.map { it.id to it.fullName },
-            expectedTestsByAthlete = expected
-        ).distinctBy { it.individualId to it.type }.size
-    }
+        allReadings: List<TestReading>,
+        tests: Map<String, FitnessTest>
+    ): Int = computeGroupFlagsInMemory(group, athletes, event, allReadings, tests)
+        .distinctBy { it.individualId to it.type }.size
 
     private suspend fun buildPeerLeaderboard(
         sessionId: String,
@@ -664,14 +687,15 @@ class ReportsRepositoryImpl @Inject constructor(
         test: FitnessTest
     ): List<LeaderboardRow> {
         val athletes = people.getIndividualsInGroup(groupId).first()
-        // One row per athlete: their latest result, the same rule observeSessionReport uses, so
+        // One row per athlete: their reading (best trial, weaker side), the same rule observeSessionReport uses, so
         // the Peers sheet and the Event Report never rank an athlete differently. Without this,
         // every trial or re-entry showed as its own row.
-        val results = testing.getEventResults(sessionId).first()
-            .filter { it.testId == test.id }
-            .groupBy { it.individualId }
-            .map { (_, list) -> list.maxBy { it.createdAt } }
-        val rows = results.map { r ->
+        val readings = readingsOf(
+            testing.getEventResults(sessionId).first().filter { it.testId == test.id },
+            listOf(test)
+        )
+        val rows = readings.map { reading ->
+            val r = reading.headline
             LeaderboardRow(
                 rank = 0,
                 individualId = r.individualId,
@@ -683,7 +707,8 @@ class ReportsRepositoryImpl @Inject constructor(
                 classificationLabel = r.classification,
                 deltaPercentile = null,
                 flagged = false,
-                inputParadigm = test.inputParadigm
+                inputParadigm = test.inputParadigm,
+                sides = reading.sideBreakdown()
             )
         }
         val sorted = if (test.isHigherBetter)

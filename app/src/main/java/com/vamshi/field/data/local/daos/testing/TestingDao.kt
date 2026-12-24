@@ -80,39 +80,8 @@ interface TestingDao {
 """)
     fun getAllResultsForIndividual(individualId: String): Flow<List<TestResultEntity>>
 
-    @Query("""
-    SELECT * FROM test_results
-    WHERE individualId = :individualId
-    AND createdAt = (
-        SELECT MAX(createdAt) 
-        FROM test_results AS inner_results
-        WHERE inner_results.individualId = :individualId
-        AND inner_results.testId = test_results.testId)""")
-    suspend fun getLatestResultPerTestForIndividual(individualId: String): List<TestResultEntity>
-
-    @Query("""
-    SELECT r.* FROM test_results r
-    INNER JOIN (
-        SELECT individualId, testId, MAX(createdAt) AS maxCreated
-        FROM test_results
-        GROUP BY individualId, testId
-    ) latest ON r.individualId = latest.individualId 
-            AND r.testId = latest.testId 
-            AND r.createdAt = latest.maxCreated
-    """)
-    fun getAllLatestResults(): Flow<List<TestResultEntity>>
-
-    @Query("""
-    SELECT r.* FROM test_results r
-    INNER JOIN (
-        SELECT individualId, testId, MAX(createdAt) AS maxCreated
-        FROM test_results
-        GROUP BY individualId, testId
-    ) latest ON r.individualId = latest.individualId 
-            AND r.testId = latest.testId 
-            AND r.createdAt = latest.maxCreated
-    """)
-    suspend fun getAllLatestResultsOnce(): List<TestResultEntity>
+    // Latest-row-per-test queries were removed in v18: every report reduces rows through
+    // domain TestReading (best trial, weaker side), and a MAX(createdAt) pick keeps one leg.
 
     // --- STOPWATCH SUPPORT ---
 

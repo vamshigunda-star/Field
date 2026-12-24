@@ -74,6 +74,7 @@ sealed interface CustomTestAction {
     data class OnDescriptionChange(val value: String) : CustomTestAction
     data class OnMeasurementMethodChange(val method: MeasurementMethod) : CustomTestAction
     data class OnTrialsChange(val trials: Int) : CustomTestAction
+    data class OnBilateralChange(val isBilateral: Boolean) : CustomTestAction
     data class OnValidMinChange(val value: String) : CustomTestAction
     data class OnValidMaxChange(val value: String) : CustomTestAction
     data object OnToggleAdvanced : CustomTestAction
@@ -131,6 +132,9 @@ class CustomTestViewModel @Inject constructor(
 
             is CustomTestAction.OnTrialsChange ->
                 updateDraft(CustomTestField.TRIALS) { it.copy(trialsPerAthlete = action.trials) }
+
+            is CustomTestAction.OnBilateralChange ->
+                updateDraft(null) { it.copy(isBilateral = action.isBilateral) }
 
             is CustomTestAction.OnValidMinChange -> {
                 val text = action.value.filterNumeric()

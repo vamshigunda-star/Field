@@ -100,21 +100,6 @@ class FakeTestingRepository : TestingRepository {
     override fun getAllResultsForIndividual(individualId: String): Flow<List<TestResult>> =
         results.map { list -> list.filter { it.individualId == individualId } }
 
-    override suspend fun getLatestResultPerTestForIndividual(individualId: String): List<TestResult> =
-        results.value.filter { it.individualId == individualId }
-            .groupBy { it.testId }
-            .mapNotNull { (_, group) -> group.maxByOrNull { it.createdAt } }
-
-    override fun getAllLatestResults(): Flow<List<TestResult>> =
-        results.map { list ->
-            list.groupBy { it.individualId to it.testId }
-                .mapNotNull { (_, group) -> group.maxByOrNull { it.createdAt } }
-        }
-
-    override suspend fun getAllLatestResultsOnce(): List<TestResult> =
-        results.value.groupBy { it.individualId to it.testId }
-            .mapNotNull { (_, group) -> group.maxByOrNull { it.createdAt } }
-
     // --- Stopwatch Support ---
 
     override suspend fun getAthletesInGroupOrdered(groupId: String): List<Individual> =

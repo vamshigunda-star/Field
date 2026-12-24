@@ -1,6 +1,7 @@
 package com.vamshi.field.data.mapper.testing
 
 import com.vamshi.field.data.local.entities.testing.TestResultEntity
+import com.vamshi.field.domain.model.testing.BodySide
 import com.vamshi.field.domain.model.testing.CaptureMethod
 import com.vamshi.field.domain.model.testing.TestResult
 
@@ -18,7 +19,8 @@ fun TestResultEntity.toDomain(): TestResult {
         classification = normalizeClassificationLabel(this.classification),
         normVariantUsed = this.normVariantUsed,
         captureMethod = try { CaptureMethod.valueOf(this.captureMethod) } catch (_: Exception) { CaptureMethod.MANUAL_ENTRY },
-        createdAt = this.createdAt
+        createdAt = this.createdAt,
+        side = BodySide.fromStored(this.side)
     )
 }
 
@@ -50,6 +52,7 @@ fun TestResult.toEntity(): TestResultEntity {
         classification = this.classification,
         normVariantUsed = this.normVariantUsed,
         captureMethod = this.captureMethod.name,
-        createdAt = this.createdAt
+        createdAt = this.createdAt,
+        side = this.side?.name
     )
 }

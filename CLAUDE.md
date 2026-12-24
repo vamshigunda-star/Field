@@ -13,7 +13,7 @@ flows, the database, and the data rules below explained in full. Read it before 
 **Field** is an offline-first fitness testing and performance tracking app for coaches and fitness professionals.
 **Primary user:** A single coach managing multiple athlete groups.
 **Platform:** Android (Kotlin, Jetpack Compose, Material 3).
-**Data:** Fully offline. Room database (Current Version: 17).
+**Data:** Fully offline. Room database (Current Version: 18).
 
 ---
 
@@ -47,10 +47,10 @@ Presentation (ui/) → Domain (domain/) ← Data (data/)
 ---
 
 ## Database & Seeding
-- **Version:** Room database is currently at **Version 17**.
+- **Version:** Room database is currently at **Version 18**.
 - **Seeding:** The DB ships prepackaged (`createFromAsset("database/alearning.db")`, built by `tools/build_prepackaged_db.py` from the CSVs in `assets/`). `SeedDataManager` then tops up from those CSVs unless the prepackaged catalog is already current.
 - **Catalog stamp:** the build script writes its catalog generation into `catalog_metadata`
-  (`catalog_version` → e.g. `v33`), and `SeedDataManager` skips the CSV import outright when that
+  (`catalog_version` → e.g. `v34`), and `SeedDataManager` skips the CSV import outright when that
   stamp matches `SeedDataManager.CATALOG_VERSION`. This is what makes a fresh install fast: the
   asset and the CSVs are generated from the same source at build time, so importing them again
   rewrites ~2.4k identical norm rows. Skipping it cut first launch from 13.6s to 6.2s.
@@ -62,7 +62,7 @@ Presentation (ui/) → Domain (domain/) ← Data (data/)
   Room refuses to open an asset whose identity hash disagrees with the compiled schema, so any
   schema change means: build once to export the new JSON, copy its `identityHash` into the script,
   then regenerate.
-- **Seed Flag:** Guarded by a versioned SharedPreferences key (`KEY_SEEDED_VERSION` in `SeedDataManager`, currently `data_seeded_version_v33`).
+- **Seed Flag:** Guarded by a versioned SharedPreferences key (`KEY_SEEDED_VERSION` in `SeedDataManager`, currently `data_seeded_version_v34`).
 - **Reseeding is safe:** bumping the seed key re-imports the catalog by upserting `test_categories`/`fitness_tests` and wholesale-replacing `norm_references` and the recommendation tables. It must NEVER delete user-generated data (`testing_events`, `test_results`, `event_test_cross_ref`, athletes, groups).
 
 ---
@@ -98,6 +98,22 @@ Each of these was a shipped bug. Details in `DEVELOPMENT_CONTEXT.md` §5.
 - **Scores can be negative** (reach tests). Don't strip `-` from score input.
 - Ordinals via `ordinal(n)` (`domain/model/reports/Ordinal.kt`), counts via `countOf(n, "athlete")`
   (`ui/util/Plurals.kt`). No hard-coded `"th"` or `"$n athletes"`.
+
+## Trials, Sides & Readings
+- **Never pick "the latest row" or "the best row" for an athlete × test yourself.** Reduce rows with
+  `toReadings` (`domain/model/reports/TestReading.kt`): one reading per athlete × test × session,
+  scored by its **best trial**; for a bilateral test (`FitnessTest.isBilateral`, rows carry
+  `TestResult.side` LEFT/RIGHT) the **headline is the weaker side's best**. The headline drives
+  percentile, rank, averages, flags and the radar, so a two-sided test counts once and a red leg is
+  never hidden. Screens used to keep the latest trial (the tired one) and the leaderboard the best,
+  and with sides either rule silently kept one leg.
+- **`trialsPerAthlete` counts per side** on a bilateral test. `RecordTestResultUseCase` refuses a new
+  bilateral trial without a side, and a side on a single-score test.
+- `side = NULL` on a bilateral test is a result recorded before v18: shown as unsided, never guessed.
+- Left/right difference: `Asymmetry` (gap ÷ larger value), thresholds only in `AsymmetryThresholds`
+  (10 % watch / 15 % flag). No percentage on reach tests (negative scores) or when both sides hit
+  `validMax`. Not a performance zone: never colour it green/yellow/red. Say "Left 15 % weaker", never
+  "injury risk".
 
 ---
 

@@ -438,6 +438,22 @@ private fun AdvancedSection(
                     onChange = { onAction(CustomTestAction.OnTrialsChange(it)) }
                 )
 
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Test each side (left / right)", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (draft.isBilateral) "Attempts are per side. Field compares the two sides."
+                            else "For one-leg or one-arm tests, like a single-leg balance.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = draft.isBilateral,
+                        onCheckedChange = { onAction(CustomTestAction.OnBilateralChange(it)) }
+                    )
+                }
+
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "Valid score range (optional)",
@@ -762,7 +778,8 @@ private fun BandLevel.zoneColor(): Color {
 private fun advancedSummary(uiState: CustomTestUiState): String {
     val draft = uiState.draft
     val attempts = if (draft.trialsPerAthlete == 1) "1 attempt" else "${draft.trialsPerAthlete} attempts"
-    return "${draft.measurementMethod.label()} · $attempts"
+    val sides = if (draft.isBilateral) " per side" else ""
+    return "${draft.measurementMethod.label()} · $attempts$sides"
 }
 
 private fun MeasurementMethod.label(): String = when (this) {

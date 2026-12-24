@@ -7,8 +7,8 @@ time. One coach per device; no server, no login password.
 `CLAUDE.md` holds the short rules every change must follow. This file explains the system those
 rules protect. When the two disagree, the code is right and both docs need fixing.
 
-Last verified against the code: **2026-10-14** (Room v17, catalog `v32`, app 1.0.1, pre-release
-on Play).
+Last fully verified against the code: **2026-10-14**. Updated for left/right tests on
+**2026-12-24** (Room v18, catalog `v34`).
 
 ---
 
@@ -106,10 +106,11 @@ the destination pane; a list pane that starts with a text field needs
 |---|---|
 | `Individual` | Athlete. `dateOfBirth` is epoch millis — **negative before 1970**. `currentAge` is the one age calculation (whole years). |
 | `Group` | Squad/class; many-to-many with athletes. |
-| `FitnessTest` | `unit`, `isHigherBetter`, `inputParadigm`, `timingMode`, `validMin/validMax`, `interpretationStrategy`, `source` (SEED/USER), `youtubeId`. |
+| `FitnessTest` | `unit`, `isHigherBetter`, `inputParadigm`, `timingMode`, `validMin/validMax`, `interpretationStrategy`, `source` (SEED/USER), `youtubeId`, `isBilateral` (tested on each side). |
 | `NormReference` | Test × sex × age range × score range → percentile + classification. |
 | `TestingEvent` | A session; tests attached via `event_test_cross_ref`. |
-| `TestResult` | `rawScore`, `ageAtTime`, stored `percentile`/`classification` snapshot, `captureMethod`. |
+| `TestResult` | One trial. `rawScore`, `ageAtTime`, stored `percentile`/`classification` snapshot, `captureMethod`, `side` (LEFT/RIGHT on a bilateral test, else null). |
+| `TestReading` | Derived, not stored: one athlete × test × session — best trial per side, headline (weaker side), `Asymmetry`. See §5.6. |
 
 `InputParadigm` decides how a score is captured and printed:
 `NUMERIC` keypad · `INCREMENTAL` +/- counter · `CHRONO` stopwatch · `MULTI_STAGE` level/shuttle
@@ -172,9 +173,36 @@ a leading minus.
 - Locale-aware number formatting in Compose: `LocalLocale.current.platformLocale` (lint
   `NonObservableLocale`).
 
+### 5.6 Trials, sides and readings
+A test stores one `test_results` row per trial, and a bilateral test (`isBilateral`) one per trial
+per side. Every screen reduces rows through `toReadings` in `domain/model/reports/TestReading.kt`:
+
+1. group by athlete × test × session;
+2. per side, the **best trial** is the score of record;
+3. the **headline** is the weaker side's best (bilateral) or the best trial (single-score). It drives
+   percentile, colour, rank, session/group averages, flags (incl. `FlagType.ASYMMETRY`) and the radar;
+4. `Asymmetry` = |L − R| ÷ larger × 100 (equivalently 100 − LSI). No percentage when the scale has no
+   true zero (negative reach scores) or both sides hit `validMax`. `AsymmetryThresholds`: 10 % watch,
+   15 % flag.
+
+Before v18 each screen chose its own row: radar, dashboard and session report the *latest* trial,
+the event leaderboard the *best*, trend strips the mean of every row. They disagreed, and a third
+sprint run tired dragged the radar down. The MAX(createdAt) "latest result" DAO queries were removed
+for that reason; don't reintroduce them.
+
+Capture: `trialsPerAthlete` counts per side. The grid splits a bilateral cell into L | R and the score
+dialog has a side picker (defaults to the side with fewer trials, right on a tie). The stopwatch times
+one side at a time for the whole group and moves to the other side when one is done. QuickTest keeps
+one entry per test × side. `RecordTestResultUseCase` requires a side for a new bilateral trial and
+refuses one on a single-score test; a correction of a pre-v18 row may keep `side = null`.
+
+Pre-v18 rows of a now-bilateral test (`side = NULL`) stay "side not recorded": headline as before,
+no asymmetry, never assigned to a leg. Plan and sports-science rationale:
+`specs/2026-12-24-left-right-tests.md`.
+
 ---
 
-## 6. Database (Room v17)
+## 6. Database (Room v18)
 
 Tables: `individuals`, `groups`, `group_members`, `test_categories`, `fitness_tests`,
 `norm_references`, `testing_events`, `event_test_cross_ref`, `test_results`, `users`,
@@ -199,7 +227,7 @@ The catalog source of truth is the CSVs in `app/src/main/assets/`: `test_categor
    `source = 'SEED'`**. It never touches events, results, athletes, groups, or USER tests/norms.
 
 **Whenever a CSV changes:** bump `CATALOG_VERSION` in both `SeedDataManager` and the script, and
-`KEY_SEEDED_VERSION` (currently `v33` / `data_seeded_version_v33`). **Whenever the schema changes:**
+`KEY_SEEDED_VERSION` (currently `v34` / `data_seeded_version_v34`). **Whenever the schema changes:**
 build once to export the JSON, copy its `identityHash` into `ROOM_IDENTITY_HASH` in the script, and
 regenerate — Room refuses an asset whose hash disagrees.
 

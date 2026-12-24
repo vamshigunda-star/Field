@@ -1,5 +1,7 @@
 package com.vamshi.field.domain.model.standards
 
+import com.vamshi.field.domain.model.reports.ReadingRules
+
 enum class InputParadigm {
     NUMERIC,      // Basic keypad entry (Distance, Weight)
     INCREMENTAL,  // Whole-number counts: keypad + ±1 (Pushups, Situps, catches)
@@ -30,8 +32,14 @@ data class FitnessTest(
     val interpretationStrategy: InterpretationStrategy = InterpretationStrategy.NORM_LOOKUP,
     val calculationConfig: String? = null,
     val youtubeId: String? = null,
-    val source: TestSource = TestSource.USER
+    val source: TestSource = TestSource.USER,
+    /** Tested on each side of the body: results carry a [com.vamshi.field.domain.model.testing.BodySide]. */
+    val isBilateral: Boolean = false
 ) {
+    /** What [com.vamshi.field.domain.model.reports.toReadings] needs to know about this test. */
+    val readingRules: ReadingRules
+        get() = ReadingRules(isHigherBetter = isHigherBetter, validMin = validMin, validMax = validMax)
+
     val isTimeBased: Boolean
         get() = unit.trim().lowercase() in listOf("s", "sec", "second", "seconds", "min", "minute", "minutes", "ms", "time")
 

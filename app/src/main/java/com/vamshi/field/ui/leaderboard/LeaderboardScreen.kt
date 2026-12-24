@@ -1,10 +1,14 @@
 package com.vamshi.field.ui.leaderboard
 
+import com.vamshi.field.ui.components.AsymmetryChip
+import com.vamshi.field.ui.components.SideScoreTable
 import com.vamshi.field.domain.model.standards.formatScore
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -193,6 +197,7 @@ private fun LeaderboardBody(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LeaderboardEntryRow(entry: LeaderboardEntry) {
     val isDark = isSystemInDarkTheme()
@@ -221,10 +226,9 @@ private fun LeaderboardEntryRow(entry: LeaderboardEntry) {
         shadowElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
+      Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -261,7 +265,11 @@ private fun LeaderboardEntryRow(entry: LeaderboardEntry) {
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Row(
+                val sides = entry.sides
+                if (sides != null) {
+                    // Bilateral: Score (the weaker side, which ranks) | Left | Right, unit once.
+                    SideScoreTable(score = entry.rawScore, sides = sides, inputParadigm = entry.inputParadigm, unit = entry.unit)
+                } else Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -279,24 +287,7 @@ private fun LeaderboardEntryRow(entry: LeaderboardEntry) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
-                        // Zone-coloured like every other classification surface; it was a flat
-                        // blue, so "Needs Improvement" never read as red here.
-                        val zone = performanceZoneColors(entry.percentile)
-                        Surface(
-                            shape = RoundedCornerShape(5.dp),
-                            color = zone.background
-                        ) {
-                            Text(
-                                text = entry.classification,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = zone.text,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
-                            )
-                        }
+                        ClassificationTag(entry.classification, entry.percentile)
                     }
                 }
             }
@@ -331,5 +322,40 @@ private fun LeaderboardEntryRow(entry: LeaderboardEntry) {
                 }
             }
         }
+        // Bilateral: the classification and the left/right note share one line under the table,
+        // across the card's full width.
+        entry.sides?.let { sides ->
+            // FlowRow: if the note doesn't fit beside the classification it takes its own line
+            // whole, rather than breaking mid-sentence.
+            FlowRow(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
+                if (!entry.classification.isNullOrBlank()) ClassificationTag(entry.classification, entry.percentile)
+                sides.asymmetry?.let { AsymmetryChip(asymmetry = it, unit = entry.unit) }
+            }
+        }
+      }
+    }
+}
+
+/** Zone-coloured like every other classification surface; it was a flat blue, so "Needs
+ *  Improvement" never read as red here. */
+@Composable
+private fun ClassificationTag(classification: String, percentile: Int?) {
+    val zone = performanceZoneColors(percentile)
+    Surface(shape = RoundedCornerShape(5.dp), color = zone.background) {
+        Text(
+            text = classification,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = zone.text,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+        )
     }
 }

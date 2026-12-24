@@ -1,7 +1,9 @@
 package com.vamshi.field.domain.usecase.testing
 
 import com.vamshi.field.domain.model.standards.InputParadigm
-import com.vamshi.field.domain.model.testing.TestResult
+import com.vamshi.field.domain.model.reports.SideBreakdown
+import com.vamshi.field.domain.model.reports.sideBreakdown
+import com.vamshi.field.domain.model.reports.toReadings
 import com.vamshi.field.domain.repository.PeopleRepository
 import com.vamshi.field.domain.repository.StandardsRepository
 import com.vamshi.field.domain.repository.TestingRepository
@@ -19,7 +21,9 @@ data class LeaderboardEntry(
     val percentile: Int?,
     val classification: String?,
     val isImproved: Boolean?,        // null if no previous result exists
-    val inputParadigm: InputParadigm = InputParadigm.NUMERIC
+    val inputParadigm: InputParadigm = InputParadigm.NUMERIC,
+    // Left/right detail of a bilateral test; rawScore/percentile above are the weaker side.
+    val sides: SideBreakdown? = null
 )
 
 data class GroupLeaderboard(
@@ -54,57 +58,49 @@ class GetGroupLeaderboardUseCase @Inject constructor(
         val groupAthleteIds = individuals.map { it.id }.toSet()
         val nameMap = individuals.associate { it.id to it.fullName }
 
-        // Step 3: Fetch results
-        val results = if (eventId != null) {
+        // Step 3: one reading per athlete (best trial; weaker side of a bilateral test — see
+        // TestReading). Every trial used to become a row, and the screen keys rows by athlete id,
+        // so a multi-trial test crashed the leaderboard; a side per row would do the same.
+        val rules = test.readingRules
+        val historyByAthlete = individuals.associate { ind ->
+            ind.id to testingRepository.getHistoryForTest(ind.id, testId).first()
+                .toReadings { rules }
+        }
+        val readings = if (eventId != null) {
             testingRepository
                 .getEventResults(eventId)
                 .first()
                 .filter { it.testId == testId && it.individualId in groupAthleteIds }
-                // One entry per athlete: their best trial. Every trial used to become a row, and the
-                // screen keys rows by athlete id, so a multi-trial test crashed the leaderboard.
-                .groupBy { it.individualId }
-                .map { (_, trials) ->
-                    if (test.isHigherBetter) trials.maxBy { it.rawScore } else trials.minBy { it.rawScore }
-                }
+                .toReadings { rules }
         } else {
-            // "All Time" mode: Get latest result per athlete for this test
-            val allLatestResults = mutableListOf<TestResult>()
-            for (individual in individuals) {
-                val latest = testingRepository.getHistoryForTest(individual.id, testId).first()
-                    .maxByOrNull { it.createdAt }
-                if (latest != null) allLatestResults.add(latest)
-            }
-            allLatestResults
+            // "All Time" mode: each athlete's latest session on this test
+            historyByAthlete.values.mapNotNull { history -> history.maxByOrNull { it.recordedAt } }
         }
 
-        // Step 4: For each result, compute isImproved by comparing to previous attempt
-        val entries = results.map { result ->
-            // Fetch this athlete's full history on this test
-            val history = testingRepository
-                .getHistoryForTest(result.individualId, testId)
-                .first()
+        // Step 4: isImproved compares the headline with the athlete's previous session's headline
+        val entries = readings.map { reading ->
+            val result = reading.headline
+            val previous = historyByAthlete[reading.individualId].orEmpty()
+                // Earlier sessions only: another trial from this same session isn't "last time".
+                .filter { it.eventId != reading.eventId && it.recordedAt < reading.recordedAt }
+                .maxByOrNull { it.recordedAt }?.headline
 
-            // Find the result immediately before this event's result
-            val previousResult = history
-                // Earlier events only: another trial from this same event isn't "last time".
-                .filter { it.eventId != result.eventId && it.createdAt < result.createdAt }
-                .maxByOrNull { it.createdAt }
-
-            val isImproved = previousResult?.let {
+            val isImproved = previous?.let {
                 val delta = result.rawScore - it.rawScore
                 if (test.isHigherBetter) delta > 0 else delta < 0
             }
 
             LeaderboardEntry(
                 rank = 0,            // placeholder
-                individualId = result.individualId,
-                athleteName = nameMap[result.individualId] ?: "Unknown",
+                individualId = reading.individualId,
+                athleteName = nameMap[reading.individualId] ?: "Unknown",
                 rawScore = result.rawScore,
                 unit = test.unit,
                 percentile = result.percentile,
                 classification = result.classification,
                 isImproved = isImproved,
-                inputParadigm = test.inputParadigm
+                inputParadigm = test.inputParadigm,
+                sides = reading.sideBreakdown()
             )
         }
 

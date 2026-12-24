@@ -1,5 +1,8 @@
 package com.vamshi.field.ui.athlete
 
+import com.vamshi.field.domain.model.reports.describe
+import com.vamshi.field.ui.components.AsymmetryChip
+import com.vamshi.field.ui.components.SideScoresLine
 import com.vamshi.field.domain.model.standards.formatScore
 import android.app.Activity
 import androidx.compose.animation.core.Spring
@@ -449,6 +452,11 @@ fun TestBreakdownItemRow(
         if (percentile != null) append(", percentile $percentile")
         append(", ${zone.label}")
         if (delta != null) append(if (delta > 0) ", up $delta points" else ", down ${-delta} points")
+        tile.sides?.let { sides ->
+            sides.left?.let { append(", left ${formatScore(it.rawScore, tile.test.inputParadigm)}") }
+            sides.right?.let { append(", right ${formatScore(it.rawScore, tile.test.inputParadigm)}") }
+            sides.asymmetry?.let { append(", ${it.describe(tile.test.unit)}") }
+        }
     }
 
     Surface(
@@ -492,6 +500,11 @@ fun TestBreakdownItemRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                // Bilateral: the headline above is the weaker side; show both, and the gap.
+                tile.sides?.let { sides ->
+                    SideScoresLine(sides = sides, unit = tile.test.unit, inputParadigm = tile.test.inputParadigm)
+                    sides.asymmetry?.let { AsymmetryChip(asymmetry = it, unit = tile.test.unit) }
+                }
             }
 
             Column(
@@ -536,6 +549,8 @@ fun FlagListRow(flag: AthleteFlag, onClick: () -> Unit) {
             FlagType.REGRESSION -> Classification.NEEDS_IMPROVEMENT
             FlagType.ABSENT -> Classification.NO_DATA
             FlagType.MISSING_DATA -> Classification.NO_DATA
+            // Neutral on purpose: a left/right gap is not a performance zone.
+            FlagType.ASYMMETRY -> Classification.NO_DATA
         }
     )
     val title = when (flag.type) {
@@ -543,6 +558,7 @@ fun FlagListRow(flag: AthleteFlag, onClick: () -> Unit) {
         FlagType.REGRESSION -> "Declining"
         FlagType.ABSENT -> "Absent"
         FlagType.MISSING_DATA -> "Missing tests"
+        FlagType.ASYMMETRY -> "Left/right difference"
     }
     val textColor = zone.text
     Card(

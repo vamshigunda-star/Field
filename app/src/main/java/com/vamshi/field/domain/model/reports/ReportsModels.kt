@@ -1,5 +1,6 @@
 package com.vamshi.field.domain.model.reports
 
+import com.vamshi.field.domain.model.testing.BodySide
 import com.vamshi.field.domain.model.standards.InputParadigm
 import com.vamshi.field.domain.model.people.Group
 import com.vamshi.field.domain.model.people.Individual
@@ -66,7 +67,9 @@ data class LeaderboardRow(
     val flagged: Boolean,
     val absent: Boolean = false,
     // Needed to print rawScore: stage tests read "8.10", not "8.1" (see StageScore).
-    val inputParadigm: InputParadigm = InputParadigm.NUMERIC
+    val inputParadigm: InputParadigm = InputParadigm.NUMERIC,
+    // Left/right detail for a bilateral test; rawScore/percentile above are the headline (weaker side).
+    val sides: SideBreakdown? = null
 )
 
 data class SessionReportData(
@@ -88,7 +91,9 @@ data class AthleteTestTile(
     val classification: Classification,
     val sparkline: List<Float>,        // raw scores oldest -> newest, normalized externally
     val rawSparkline: List<Double>,
-    val deltaPercentile: Int? = null   // latest minus previous attempt; null if < 2 attempts or percentile missing
+    val deltaPercentile: Int? = null,  // latest minus previous session's headline; null if < 2 sessions or percentile missing
+    // Left/right detail of the latest session for a bilateral test; latestResult is its headline.
+    val sides: SideBreakdown? = null
 )
 
 data class AthleteDashboardData(
@@ -111,8 +116,9 @@ data class AttemptRow(
     val percentile: Int?,
     val classification: Classification,
     val classificationLabel: String?,
-    val deltaRaw: Double?,
-    val deltaPercentile: Int?
+    val deltaRaw: Double?,          // vs the previous trial on the same side
+    val deltaPercentile: Int?,
+    val side: BodySide? = null
 )
 
 data class NormBandsForAge(
@@ -127,6 +133,8 @@ data class AthleteTestDetailData(
     val athlete: Individual,
     val test: FitnessTest,
     val attempts: List<AttemptRow>,
+    // Bilateral tests: attempts split by side, for charting one side at a time. Empty otherwise.
+    val attemptsBySide: Map<BodySide, List<AttemptRow>> = emptyMap(),
     val bandsByDate: List<NormBandsForAge>,
     val peerLeaderboard: List<LeaderboardRow>?,
     val contextSession: TestingEvent?

@@ -222,6 +222,42 @@ class MigrationTest {
         }
     }
 
+    /**
+     * 17 → 18 adds left/right support. Existing tests must read as single-score
+     * (`isBilateral = 0`) and existing results must keep `side = NULL` — the domain reads NULL as
+     * "side not recorded", so a coach's history is never silently assigned to a leg.
+     */
+    @Test
+    fun migrate17To18_addsSideColumns_existingRowsStaySingleScore() = runBlocking {
+        helper.createDatabase(17).use { db ->
+            // Only the columns under test matter here; FKs are off so the fixture stays minimal.
+            db.execSQL("PRAGMA foreign_keys = OFF")
+            db.execSQL(
+                """
+                INSERT INTO fitness_tests (id, categoryId, name, unit, isHigherBetter, description, timingMode,
+                    inputParadigm, athletesPerHeat, trialsPerAthlete, validMin, validMax, interpretationStrategy,
+                    calculationConfig, createdAt, updatedAt, isDeleted, youtubeId, source)
+                VALUES ('test_single_leg_stand', 'cat_balance', 'Single-Leg Stand', 'seconds', 1, NULL, 'INDIVIDUAL',
+                    'CHRONO', 1, 3, 1, 120, 'NORM_LOOKUP', NULL, 0, 0, 0, NULL, 'SEED')
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT INTO test_results (id, eventId, individualId, testId, rawScore, ageAtTime, weightAtTime,
+                    bodyWeightKg, percentile, classification, normVariantUsed, captureMethod, createdAt)
+                VALUES ('r1', 'e1', 'a1', 'test_single_leg_stand', 30.0, 15.0, NULL, NULL, 60, 'Healthy Fitness Zone',
+                    NULL, 'STOPWATCH', 0)
+                """.trimIndent()
+            )
+        }
+
+        helper.runMigrationsAndValidate(18, listOf(AppDatabase.MIGRATION_17_18)).use { db ->
+            assertEquals(0L, db.selectSingleLong("SELECT isBilateral FROM fitness_tests WHERE id = 'test_single_leg_stand'"))
+            assertEquals(1L, db.selectSingleLong("SELECT COUNT(*) FROM test_results WHERE id = 'r1' AND side IS NULL"))
+            assertEquals(1L, db.selectSingleLong("SELECT COUNT(*) FROM test_results"))
+        }
+    }
+
     private fun SQLiteConnection.selectSingleText(sql: String): String? =
         prepare(sql).use { stmt -> if (stmt.step()) stmt.getText(0) else null }
 

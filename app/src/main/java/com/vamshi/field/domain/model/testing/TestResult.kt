@@ -17,5 +17,7 @@ data class TestResult(
     val classification: String? = null,
     val normVariantUsed: String? = null,
     val captureMethod: CaptureMethod = CaptureMethod.MANUAL_ENTRY,
-    val createdAt: Long
+    val createdAt: Long,
+    /** LEFT/RIGHT for a bilateral test; null for single-score tests and pre-v18 rows. */
+    val side: BodySide? = null
 )

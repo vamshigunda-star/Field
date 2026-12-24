@@ -70,7 +70,8 @@ internal object TestCatalogCsv {
             ),
             calculationConfig = row["calculationConfig"]?.ifBlank { null },
             youtubeId = row["youtube_id"]?.ifBlank { null },
-            source = TestSource.SEED
+            source = TestSource.SEED,
+            isBilateral = row["isBilateral"].equals("TRUE", ignoreCase = true)
         )
     }
 

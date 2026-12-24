@@ -58,5 +58,9 @@ data class TestResultEntity(
     val normVariantUsed: String? = null,   // e.g., "Standard 2025"
     val captureMethod: String = "MANUAL_ENTRY",  // STOPWATCH or MANUAL_ENTRY
 
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+
+    // "LEFT" / "RIGHT" for a bilateral test (FitnessTestEntity.isBilateral); null for
+    // single-score tests and for rows recorded before v18. See domain BodySide.
+    val side: String? = null
 )

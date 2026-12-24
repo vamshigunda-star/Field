@@ -96,7 +96,8 @@ class BackupRepositoryImpl @Inject constructor(
                     classification = it.classification,
                     normVariantUsed = it.normVariantUsed,
                     weightAtTime = it.weightAtTime,
-                    bodyWeightKg = it.bodyWeightKg
+                    bodyWeightKg = it.bodyWeightKg,
+                    side = it.side
                 )
             }
             val users = backupDao.getAllUsers().map {
@@ -134,7 +135,8 @@ class BackupRepositoryImpl @Inject constructor(
                     interpretationStrategy = it.interpretationStrategy,
                     calculationConfig = it.calculationConfig,
                     youtubeId = it.youtubeId,
-                    isDeleted = it.isDeleted
+                    isDeleted = it.isDeleted,
+                    isBilateral = it.isBilateral
                 )
             }
             val customNorms = backupDao.getUserNorms().map {
@@ -315,7 +317,8 @@ class BackupRepositoryImpl @Inject constructor(
                 classification = it.classification,
                 normVariantUsed = it.normVariantUsed,
                 captureMethod = it.captureMethod,
-                createdAt = it.timestamp
+                createdAt = it.timestamp,
+                side = it.side
             )
         }
 
@@ -349,7 +352,8 @@ class BackupRepositoryImpl @Inject constructor(
                 calculationConfig = it.calculationConfig,
                 youtubeId = it.youtubeId,
                 isDeleted = it.isDeleted,
-                source = TestSource.USER.name
+                source = TestSource.USER.name,
+                isBilateral = it.isBilateral == true
             )
         }
         val customNormEntities = payload.customNorms.orEmpty().map {

@@ -42,7 +42,7 @@ import com.vamshi.field.data.local.entities.testing.TestingEventEntity
         RecommendationTestCrossRef::class,
         CatalogMetadataEntity::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = true
 )
 @ColumnTypeConverters(Converters::class)
@@ -55,6 +55,27 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun recommendationDao(): RecommendationDao
 
     companion object {
+        /**
+         * Migration 17 → 18: left/right (bilateral) tests.
+         *
+         * - `fitness_tests.isBilateral`: the test is done on each side of the body. Every
+         *   existing row is a single-score test, so `DEFAULT 0` is the backfill; the CSV
+         *   re-import (catalog v34) then sets it on the catalog's one-sided tests.
+         * - `test_results.side`: 'LEFT' / 'RIGHT', nullable. Existing rows keep NULL, which the
+         *   domain reads as "side not recorded" — nothing is guessed or rewritten.
+         *
+         * The DEFAULT clause follows [MIGRATION_12_13]: SQLite needs it for a NOT NULL column,
+         * and Room's schema check treats an unrecorded default as "don't care".
+         * No new index: side is only ever filtered within one event's rows, which the existing
+         * `eventId` index already narrows to a handful.
+         */
+        val MIGRATION_17_18 = object : androidx.room3.migration.Migration(17, 18) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE fitness_tests ADD COLUMN isBilateral INTEGER NOT NULL DEFAULT 0")
+                connection.execSQL("ALTER TABLE test_results ADD COLUMN side TEXT DEFAULT NULL")
+            }
+        }
+
         /**
          * Migration 16 → 17: adds `catalog_metadata`, the stamp that lets a fresh install
          * recognise the prepackaged catalog as current and skip re-importing the CSVs.

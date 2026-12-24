@@ -97,6 +97,8 @@ data class CustomTestDraft(
     val description: String? = null,
     val measurementMethod: MeasurementMethod = MeasurementMethod.KEYPAD,
     val trialsPerAthlete: Int = 1,
+    /** Tested on each side (left/right); trialsPerAthlete then counts per side. */
+    val isBilateral: Boolean = false,
     val validMin: Double? = null,
     val validMax: Double? = null,
     /** Null = record raw scores only, which shows the grey "no reference" zone. */

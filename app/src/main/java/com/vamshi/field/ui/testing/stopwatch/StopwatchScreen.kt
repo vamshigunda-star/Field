@@ -2,6 +2,7 @@
 
 package com.vamshi.field.ui.testing.stopwatch
 
+import com.vamshi.field.ui.components.SidePicker
 import com.vamshi.field.ui.util.countOf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -250,6 +251,19 @@ private fun StopwatchTopBar(uiState: StopwatchUiState, onAction: (StopwatchActio
                 currentMode = uiState.mode,
                 enabled = uiState.stopwatchPhase != StopwatchPhase.RUNNING,
                 onSelectMode = { onAction(StopwatchAction.OnToggleTimingMode(it)) }
+            )
+        }
+
+        // Bilateral tests: which side is being timed, with how many athletes have finished each.
+        // The session moves to the other side by itself once this one is done.
+        val side = uiState.side
+        if (uiState.sessionLoaded && side != null) {
+            SidePicker(
+                selected = side,
+                onSelect = { onAction(StopwatchAction.OnSelectSide(it)) },
+                progress = uiState.sideProgress,
+                compact = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
             )
         }
 

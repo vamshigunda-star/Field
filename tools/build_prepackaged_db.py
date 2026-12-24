@@ -15,13 +15,13 @@ DB_PATH = os.path.join(DB_DIR, "alearning.db")
 # this database is already current and skip re-importing the CSVs at startup. Must match
 # SeedDataManager.CATALOG_VERSION -- bump both together whenever the CSVs change, or the app
 # will fall back to parsing the CSVs on every first launch (correct data, ~5.5s slower).
-CATALOG_VERSION = "v33"
+CATALOG_VERSION = "v34"
 
 # Must match app/schemas/com.vamshi.field.data.AppDatabase/<ROOM_SCHEMA_VERSION>.json. Room
 # refuses to open a prepackaged database whose identity hash disagrees with the compiled
 # schema, so both values below have to be refreshed together whenever the schema changes.
-ROOM_SCHEMA_VERSION = 17
-ROOM_IDENTITY_HASH = "07d547486e7cae323e90278a671e827e"
+ROOM_SCHEMA_VERSION = 18
+ROOM_IDENTITY_HASH = "cb6f0b3578fce9738192c76198c1ab79"
 
 os.makedirs(DB_DIR, exist_ok=True)
 if os.path.exists(DB_PATH):
@@ -57,13 +57,13 @@ schema_statements = [
     "CREATE INDEX IF NOT EXISTS `index_group_members_individualId` ON `group_members` (`individualId`)",
     "CREATE INDEX IF NOT EXISTS `index_group_members_groupId` ON `group_members` (`groupId`)",
     "CREATE TABLE IF NOT EXISTS `test_categories` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `description` TEXT, `sortOrder` INTEGER NOT NULL, `radarAxis` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `source` TEXT NOT NULL, PRIMARY KEY(`id`))",
-    "CREATE TABLE IF NOT EXISTS `fitness_tests` (`id` TEXT NOT NULL, `categoryId` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `isHigherBetter` INTEGER NOT NULL, `description` TEXT, `timingMode` TEXT NOT NULL, `inputParadigm` TEXT NOT NULL, `athletesPerHeat` INTEGER, `trialsPerAthlete` INTEGER NOT NULL, `validMin` REAL, `validMax` REAL, `interpretationStrategy` TEXT NOT NULL, `calculationConfig` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `youtubeId` TEXT, `source` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`categoryId`) REFERENCES `test_categories`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+    "CREATE TABLE IF NOT EXISTS `fitness_tests` (`id` TEXT NOT NULL, `categoryId` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `isHigherBetter` INTEGER NOT NULL, `description` TEXT, `timingMode` TEXT NOT NULL, `inputParadigm` TEXT NOT NULL, `athletesPerHeat` INTEGER, `trialsPerAthlete` INTEGER NOT NULL, `validMin` REAL, `validMax` REAL, `interpretationStrategy` TEXT NOT NULL, `calculationConfig` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, `youtubeId` TEXT, `source` TEXT NOT NULL, `isBilateral` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`categoryId`) REFERENCES `test_categories`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
     "CREATE INDEX IF NOT EXISTS `index_fitness_tests_categoryId` ON `fitness_tests` (`categoryId`)",
     "CREATE TABLE IF NOT EXISTS `norm_references` (`id` TEXT NOT NULL, `testId` TEXT NOT NULL, `variant` TEXT, `sex` TEXT NOT NULL, `ageMin` REAL NOT NULL, `ageMax` REAL NOT NULL, `minScore` REAL NOT NULL, `maxScore` REAL NOT NULL, `percentile` INTEGER NOT NULL, `classification` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `source` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`testId`) REFERENCES `fitness_tests`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
     "CREATE INDEX IF NOT EXISTS `index_norm_references_testId_variant_sex_ageMin` ON `norm_references` (`testId`, `variant`, `sex`, `ageMin`)",
     "CREATE TABLE IF NOT EXISTS `testing_events` (`id` TEXT NOT NULL, `groupId` TEXT, `name` TEXT NOT NULL, `date` INTEGER NOT NULL, `location` TEXT, `notes` TEXT, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`groupId`) REFERENCES `groups`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
     "CREATE INDEX IF NOT EXISTS `index_testing_events_groupId` ON `testing_events` (`groupId`)",
-    "CREATE TABLE IF NOT EXISTS `test_results` (`id` TEXT NOT NULL, `eventId` TEXT NOT NULL, `individualId` TEXT NOT NULL, `testId` TEXT NOT NULL, `rawScore` REAL NOT NULL, `ageAtTime` REAL NOT NULL, `weightAtTime` REAL, `bodyWeightKg` REAL, `percentile` INTEGER, `classification` TEXT, `normVariantUsed` TEXT, `captureMethod` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`eventId`) REFERENCES `testing_events`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`individualId`) REFERENCES `individuals`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`testId`) REFERENCES `fitness_tests`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+    "CREATE TABLE IF NOT EXISTS `test_results` (`id` TEXT NOT NULL, `eventId` TEXT NOT NULL, `individualId` TEXT NOT NULL, `testId` TEXT NOT NULL, `rawScore` REAL NOT NULL, `ageAtTime` REAL NOT NULL, `weightAtTime` REAL, `bodyWeightKg` REAL, `percentile` INTEGER, `classification` TEXT, `normVariantUsed` TEXT, `captureMethod` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `side` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`eventId`) REFERENCES `testing_events`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`individualId`) REFERENCES `individuals`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`testId`) REFERENCES `fitness_tests`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
     "CREATE INDEX IF NOT EXISTS `index_test_results_eventId` ON `test_results` (`eventId`)",
     "CREATE INDEX IF NOT EXISTS `index_test_results_individualId` ON `test_results` (`individualId`)",
     "CREATE INDEX IF NOT EXISTS `index_test_results_testId` ON `test_results` (`testId`)",
@@ -103,8 +103,8 @@ with open(os.path.join(ASSETS_DIR, "tests.csv"), "r", encoding="utf-8") as f:
             """INSERT INTO fitness_tests (
                 id, categoryId, name, unit, isHigherBetter, description, timingMode, inputParadigm,
                 athletesPerHeat, trialsPerAthlete, validMin, validMax, interpretationStrategy, calculationConfig,
-                createdAt, updatedAt, isDeleted, youtubeId, source
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'SEED')""",
+                createdAt, updatedAt, isDeleted, youtubeId, source, isBilateral
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'SEED', ?)""",
             (
                 row["id"],
                 row["categoryId"],
@@ -122,7 +122,8 @@ with open(os.path.join(ASSETS_DIR, "tests.csv"), "r", encoding="utf-8") as f:
                 row.get("calculationConfig"),
                 now,
                 now,
-                row.get("youtube_id", "").strip() if len(row.get("youtube_id", "").strip()) == 11 else None
+                row.get("youtube_id", "").strip() if len(row.get("youtube_id", "").strip()) == 11 else None,
+                1 if (row.get("isBilateral") or "").strip().lower() == "true" else 0
             )
         )
 

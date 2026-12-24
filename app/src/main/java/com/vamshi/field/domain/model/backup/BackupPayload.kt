@@ -58,7 +58,9 @@ data class BackupFitnessTest(
     val interpretationStrategy: String,
     val calculationConfig: String?,
     val youtubeId: String?,
-    val isDeleted: Boolean
+    val isDeleted: Boolean,
+    /** DB v18. Nullable for the Gson/Unsafe reason on [BackupPayload]: read it with `== true`. */
+    val isBilateral: Boolean? = null
 )
 
 data class BackupNormReference(
@@ -159,7 +161,9 @@ data class BackupTestResult(
     val classification: String? = null,
     val normVariantUsed: String? = null,
     val weightAtTime: Double? = null,
-    val bodyWeightKg: Double? = null
+    val bodyWeightKg: Double? = null,
+    /** "LEFT" / "RIGHT" for a bilateral test (DB v18). Null in older backups and for single-score tests. */
+    val side: String? = null
 )
 
 data class BackupUser(
