@@ -325,7 +325,7 @@ private fun ModeTabButton(
         shape = RoundedCornerShape(8.dp),
         color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
         shadowElevation = if (isSelected) 2.dp else 0.dp,
-        modifier = modifier.height(36.dp)
+        modifier = modifier.height(48.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -853,7 +853,7 @@ private fun AthleteTimingRow(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    color = if (muted) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface
+                    color = if (muted) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurface
                 )
                 if (subtitle != null) {
                     Text(

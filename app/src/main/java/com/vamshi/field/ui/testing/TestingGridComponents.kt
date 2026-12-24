@@ -10,7 +10,10 @@ import com.vamshi.field.domain.model.standards.formatRangeBound
 import com.vamshi.field.domain.model.standards.TimeEntry
 import com.vamshi.field.domain.model.standards.TimeEntryMode
 import com.vamshi.field.ui.components.testing.TimeEntryModeToggle
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import com.vamshi.field.domain.model.reports.PerformanceThresholds
+import com.vamshi.field.domain.model.reports.Classification
 import androidx.compose.ui.semantics.contentDescription
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
@@ -515,7 +518,7 @@ fun ScoreCell(
 ) {
     val isDark = isSystemInDarkTheme()
     // Zone colours come from the shared mapping so the grid agrees with the reports.
-    val zone = performanceZoneColors(savedResult?.percentile, alpha = 0.7f)
+    val zone = performanceZoneColors(savedResult?.percentile, alpha = 0.85f)
     val (bgColor, textColor) = when {
         isFailed -> if (isDark) PerformanceRedDark to PerformanceRedTextDark else PerformanceRed.copy(alpha = 0.7f) to PerformanceRedText
         savedResult == null -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f) to MaterialTheme.colorScheme.primary
@@ -547,7 +550,7 @@ fun ScoreCell(
                     sideLabel,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = textColor.copy(alpha = 0.7f),
+                    color = textColor.copy(alpha = 0.85f),
                     modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 3.dp)
                 )
             }
@@ -566,13 +569,13 @@ fun ScoreCell(
                     Icon(
                         Icons.Default.Edit,
                         contentDescription = "Edit score",
-                        tint = textColor.copy(alpha = 0.45f),
+                        tint = textColor.copy(alpha = 0.7f),
                         modifier = Modifier.size(11.dp).align(Alignment.TopEnd)
                     )
                     val scoreText = formatScore(savedResult.rawScore, inputParadigm)
-                    // Colour alone carries the zone here — the percentile number meant nothing to a
-                    // coach mid-testing (it is still stored and feeds the radar). The zone name is
-                    // given to screen readers so the colour isn't the only signal.
+                    // The percentile number meant nothing to a coach mid-testing (it is still stored
+                    // and feeds the radar), so the zone shows as colour plus a shape for colour-blind
+                    // coaches, and as the zone name for screen readers.
                     Column(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -580,6 +583,10 @@ fun ScoreCell(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(scoreText, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = textColor)
+                        zoneGlyph(PerformanceThresholds.classify(savedResult.percentile))?.let { glyph ->
+                            // Decorative: the zone name above is what TalkBack reads.
+                            Text(glyph, fontSize = 11.sp, lineHeight = 11.sp, color = textColor, modifier = Modifier.clearAndSetSemantics {})
+                        }
                     }
                 }
             } else {
@@ -914,4 +921,12 @@ fun LeaveTestingDialog(
             }
         }
     )
+}
+
+/** Shape cue for the zone, so the grid isn't colour-only for red-green colour-blind coaches. */
+private fun zoneGlyph(classification: Classification): String? = when (classification) {
+    Classification.SUPERIOR -> "\u25B2"          // ▲
+    Classification.HEALTHY -> "\u25CF"           // ●
+    Classification.NEEDS_IMPROVEMENT -> "\u25BC" // ▼
+    Classification.NO_DATA -> null
 }
