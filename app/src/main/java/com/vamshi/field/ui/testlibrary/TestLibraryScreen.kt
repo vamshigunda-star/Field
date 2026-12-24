@@ -12,6 +12,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -29,6 +32,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.*
 import kotlinx.coroutines.Job
@@ -54,6 +60,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import com.vamshi.field.ui.components.testing.CategoryAccordionHeader
 import com.vamshi.field.ui.theme.*
 import com.vamshi.field.ui.theme.getCategoryVisual
+import com.vamshi.field.ui.util.countOf
 import com.vamshi.field.ui.util.youtubeThumbnailUrl
 import com.vamshi.field.ui.components.FieldLoadingState
 
@@ -63,6 +70,8 @@ fun TestLibraryScreen(
     onNavigateBack: () -> Unit,
     onNavigateToEditTest: (testId: String) -> Unit = {},
     onNavigateToCreateTest: () -> Unit = {},
+    onStartGroupTesting: (testIds: List<String>) -> Unit = {},
+    onStartIndividualTest: (testIds: List<String>) -> Unit = {},
     viewModel: TestLibraryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -75,6 +84,16 @@ fun TestLibraryScreen(
                 is TestLibraryAction.OnNavigateBack -> onNavigateBack()
                 is TestLibraryAction.OnEditTest -> onNavigateToEditTest(action.testId)
                 is TestLibraryAction.OnCreateTest -> onNavigateToCreateTest()
+                // The selection is kept: backing out of the testing screen to add one more test
+                // shouldn't mean ticking them all again. "Clear" is the way to empty it.
+                is TestLibraryAction.OnStartGroupTesting -> {
+                    viewModel.onAction(TestLibraryAction.OnDismissStartSheet)
+                    onStartGroupTesting(action.testIds)
+                }
+                is TestLibraryAction.OnStartIndividualTest -> {
+                    viewModel.onAction(TestLibraryAction.OnDismissStartSheet)
+                    onStartIndividualTest(action.testIds)
+                }
                 else -> viewModel.onAction(action)
             }
         }
@@ -108,6 +127,16 @@ fun TestLibraryContent(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            // Hidden over a single-pane detail, which is for reading about a test, not starting one.
+            AnimatedVisibility(
+                visible = uiState.selectedTestIds.isNotEmpty() && !canPaneBack && !uiState.isLoading,
+                enter = slideInVertically(FieldMotion.defaultSpatial()) { it } + fadeIn(FieldMotion.defaultEffects()),
+                exit = slideOutVertically(FieldMotion.defaultSpatial()) { it } + fadeOut(FieldMotion.defaultEffects())
+            ) {
+                SelectionBar(count = uiState.selectedTestIds.size, onAction = onAction)
+            }
+        },
         topBar = {
             AppTopBar(
                 title = "Tests Library",
@@ -128,8 +157,9 @@ fun TestLibraryContent(
         },
         floatingActionButton = {
             // The library is the only entry to creating a custom test since the dashboard card
-            // was removed. Hidden over a single-pane detail so it never covers the test sheet.
-            if (!canPaneBack && !uiState.isLoading) {
+            // was removed. Hidden over a single-pane detail so it never covers the test sheet, and
+            // while tests are selected so it never collides with the selection bar.
+            if (!canPaneBack && !uiState.isLoading && uiState.selectedTestIds.isEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = { onAction(TestLibraryAction.OnCreateTest) },
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
@@ -167,6 +197,133 @@ fun TestLibraryContent(
 
     uiState.deleteDialog?.let { dialog ->
         DeleteTestDialog(dialog = dialog, onAction = onAction)
+    }
+
+    if (uiState.isStartSheetVisible) {
+        StartTestingSheet(testIds = uiState.pendingStartTestIds, onAction = onAction)
+    }
+}
+
+/** Docked under the list while tests are ticked: count, Clear, and the way into testing. */
+@Composable
+private fun SelectionBar(count: Int, onAction: (TestLibraryAction) -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 6.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "${countOf(count, "test")} selected",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = { onAction(TestLibraryAction.OnClearSelection) }) {
+                Text("Clear")
+            }
+            Button(onClick = { onAction(TestLibraryAction.OnOpenStartSheet) }) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Start Testing")
+            }
+        }
+    }
+}
+
+/** Mode picker opened from the selection bar: launches the ticked tests into either testing mode. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StartTestingSheet(testIds: List<String>, onAction: (TestLibraryAction) -> Unit) {
+    // ModalBottomSheet already insets for the keyboard; scrolling, not imePadding(), is the fix
+    // for short screens (DEVELOPMENT_CONTEXT.md §8).
+    ModalBottomSheet(onDismissRequest = { onAction(TestLibraryAction.OnDismissStartSheet) }) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+                Text(
+                    "Start testing",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    countOf(testIds.size, "test"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            StartModeRow(
+                title = "Group Testing",
+                subtitle = "Create a testing event for a group",
+                icon = Icons.Default.PlayArrow,
+                // Same colours as the Dashboard's group testing card, so the two entries read as one.
+                accent = SportOrange,
+                accentContainer = SportOrangeContainer,
+                onClick = { onAction(TestLibraryAction.OnStartGroupTesting(testIds)) }
+            )
+            StartModeRow(
+                title = "Individual Test",
+                subtitle = "Test a registered athlete for analytics",
+                icon = Icons.Default.Person,
+                accent = SportBlue,
+                accentContainer = BlueIconBg,
+                onClick = { onAction(TestLibraryAction.OnStartIndividualTest(testIds)) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun StartModeRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accent: Color,
+    accentContainer: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Surface(shape = CircleShape, color = accentContainer, modifier = Modifier.size(44.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -325,8 +482,12 @@ private fun TestLibraryBody(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    // Bottom room so the last card can scroll clear of the New Test FAB.
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+                    // Bottom room so the last card can scroll clear of the New Test FAB. The
+                    // selection bar replaces the FAB and is laid out below the list, not over it.
+                    contentPadding = PaddingValues(
+                        start = 16.dp, end = 16.dp, top = 12.dp,
+                        bottom = if (uiState.selectedTestIds.isEmpty()) 88.dp else 16.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     uiState.categories.forEach { category ->
@@ -387,6 +548,10 @@ private fun TestLibraryBody(
                                             categoryTests.forEach { test ->
                                                 NetflixTestCard(
                                                     test = test,
+                                                    isSelected = test.id in uiState.selectedTestIds,
+                                                    onToggleSelect = {
+                                                        onAction(TestLibraryAction.OnToggleSelectTest(test.id))
+                                                    },
                                                     onClick = {
                                                         scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, test.id) }
                                                     },
@@ -436,6 +601,8 @@ private fun TestLibraryBody(
 @Composable
 private fun NetflixTestCard(
     test: FitnessTest,
+    isSelected: Boolean,
+    onToggleSelect: () -> Unit,
     onClick: () -> Unit,
     onPlayVideo: (youtubeId: String, title: String) -> Unit,
     modifier: Modifier = Modifier
@@ -443,6 +610,7 @@ private fun NetflixTestCard(
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
+        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp, pressedElevation = 4.dp),
         modifier = modifier
@@ -497,14 +665,17 @@ private fun NetflixTestCard(
                     )
             )
 
-            // 3. Top Row: Custom Badge & Video Guide Pill
+            // 3. Top Row: Select toggle + Custom Badge, and Video Guide Pill. Padding is 4dp less
+            // than the other overlays because the toggle's 48dp touch area overhangs its 40dp pill.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
+                    .padding(start = 4.dp, end = 12.dp, top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                SelectTestToggle(testName = test.name, isSelected = isSelected, onToggle = onToggleSelect)
                 if (test.source == TestSource.USER) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
@@ -518,9 +689,8 @@ private fun NetflixTestCard(
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
-                } else {
-                    Spacer(modifier = Modifier.width(1.dp))
                 }
+              }
 
                 if (test.youtubeId != null) {
                     Surface(
@@ -628,6 +798,32 @@ private fun NetflixTestCard(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Tick on a library card. Its own click target (Surface's minimum 48dp), so it never opens the
+ * detail pane or the video underneath.
+ */
+@Composable
+private fun SelectTestToggle(testName: String, isSelected: Boolean, onToggle: () -> Unit) {
+    Surface(
+        onClick = onToggle,
+        shape = CircleShape,
+        color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.55f),
+        contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else Color.White,
+        border = if (isSelected) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
+        modifier = Modifier
+            .padding(4.dp)
+            .size(40.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                if (isSelected) Icons.Default.Check else Icons.Default.Add,
+                contentDescription = if (isSelected) "Remove $testName from selection" else "Select $testName for testing",
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.quicktest
 
+import com.vamshi.field.ui.util.parseIdListArg
 import com.vamshi.field.domain.model.testing.BodySide
 import com.vamshi.field.domain.model.standards.InputParadigm
 import androidx.lifecycle.SavedStateHandle
@@ -116,11 +117,7 @@ class QuickTestViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val athleteId: String? = savedStateHandle["athleteId"]
-    private val initialTestIds: Set<String> = savedStateHandle.get<String>("testIds")
-        ?.split(",")
-        ?.mapNotNull { it.trim().takeIf { s -> s.isNotEmpty() } }
-        ?.toSet()
-        ?: emptySet()
+    private val initialTestIds: Set<String> = parseIdListArg(savedStateHandle["testIds"])
     private val requireRegisteredAthlete: Boolean = savedStateHandle.get<String>("mode") == "individual"
 
     private val _uiState = MutableStateFlow(

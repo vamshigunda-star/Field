@@ -32,6 +32,11 @@ data class TestLibraryUiState(
     val categories: List<TestCategory> = emptyList(),
     val allTests: List<FitnessTest> = emptyList(),
     val expandedCategoryId: String? = null, // accordion: id of the single open category section, null = all collapsed
+    /** Tests ticked on the list cards, in the order they were ticked; drives the "Start Testing" bar. */
+    val selectedTestIds: Set<String> = emptySet(),
+    /** The selection as it stood when the start sheet opened; what the sheet will launch. */
+    val pendingStartTestIds: List<String> = emptyList(),
+    val isStartSheetVisible: Boolean = false,
     val deleteDialog: DeleteTestDialogState? = null,
     /** One-shot toast-style confirmation after a delete/archive; screen shows and dismisses. */
     val snackbarMessage: String? = null,
@@ -51,6 +56,34 @@ sealed interface TestLibraryAction {
     data object OnDismissSnackbar : TestLibraryAction
     data object OnNavigateBack : TestLibraryAction
     data object OnDismissError : TestLibraryAction
+    data class OnToggleSelectTest(val testId: String) : TestLibraryAction
+    data object OnClearSelection : TestLibraryAction
+    /** Opens the mode picker for the ticked tests. The detail pane deliberately has no start action. */
+    data object OnOpenStartSheet : TestLibraryAction
+    data object OnDismissStartSheet : TestLibraryAction
+    /** Nav-only: handled by the screen, ignored by the ViewModel. */
+    data class OnStartGroupTesting(val testIds: List<String>) : TestLibraryAction
+    /** Nav-only: handled by the screen, ignored by the ViewModel. */
+    data class OnStartIndividualTest(val testIds: List<String>) : TestLibraryAction
+}
+
+internal fun TestLibraryUiState.toggleSelected(testId: String): TestLibraryUiState =
+    copy(selectedTestIds = if (testId in selectedTestIds) selectedTestIds - testId else selectedTestIds + testId)
+
+/** Opens the start sheet, or leaves the state alone when there is nothing to start. */
+internal fun TestLibraryUiState.openStartSheet(): TestLibraryUiState {
+    val ids = selectedTestIds.toList()
+    return if (ids.isEmpty()) this else copy(pendingStartTestIds = ids, isStartSheetVisible = true)
+}
+
+/** A removed test leaves the selection and the sheet, so it can never be launched. */
+internal fun TestLibraryUiState.withoutTest(testId: String): TestLibraryUiState {
+    val pending = pendingStartTestIds - testId
+    return copy(
+        selectedTestIds = selectedTestIds - testId,
+        pendingStartTestIds = pending,
+        isStartSheetVisible = isStartSheetVisible && pending.isNotEmpty()
+    )
 }
 
 @HiltViewModel
@@ -74,6 +107,9 @@ class TestLibraryViewModel @Inject constructor(
                             categories = categories,
                             allTests = tests,
                             expandedCategoryId = state.expandedCategoryId,
+                            // Drop any ticked test that left the catalog (archived on another screen).
+                            selectedTestIds = tests.mapTo(HashSet()) { it.id }
+                                .let { known -> state.selectedTestIds.filterTo(LinkedHashSet()) { it in known } },
                             isLoading = false
                         )
                     }
@@ -96,6 +132,12 @@ class TestLibraryViewModel @Inject constructor(
             is TestLibraryAction.OnEditTest -> Unit // navigation — the screen's job
             TestLibraryAction.OnCreateTest -> Unit
             is TestLibraryAction.OnNavigateBack -> Unit
+            is TestLibraryAction.OnToggleSelectTest -> _uiState.update { it.toggleSelected(action.testId) }
+            TestLibraryAction.OnClearSelection -> _uiState.update { it.copy(selectedTestIds = emptySet()) }
+            TestLibraryAction.OnOpenStartSheet -> _uiState.update { it.openStartSheet() }
+            TestLibraryAction.OnDismissStartSheet -> _uiState.update { it.copy(isStartSheetVisible = false) }
+            is TestLibraryAction.OnStartGroupTesting -> Unit
+            is TestLibraryAction.OnStartIndividualTest -> Unit
         }
     }
 
@@ -125,7 +167,10 @@ class TestLibraryViewModel @Inject constructor(
                 DeleteCustomTestResult.NotAllowed -> null
             }
             // The Room Flow re-emits and the test drops out of the list on its own.
-            _uiState.update { it.copy(deleteDialog = null, snackbarMessage = message) }
+            _uiState.update { state ->
+                val cleared = state.copy(deleteDialog = null, snackbarMessage = message)
+                if (message != null) cleared.withoutTest(dialog.testId) else cleared
+            }
         }
     }
 }

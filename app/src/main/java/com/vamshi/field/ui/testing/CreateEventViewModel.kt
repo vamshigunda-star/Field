@@ -12,6 +12,7 @@ import com.vamshi.field.domain.repository.PeopleRepository
 import com.vamshi.field.domain.usecase.standards.GetRecommendationsUseCase
 import com.vamshi.field.domain.usecase.standards.GetTestLibraryUseCase
 import com.vamshi.field.domain.usecase.testing.CreateEventUseCase
+import com.vamshi.field.ui.util.parseIdListArg
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +69,13 @@ internal fun CreateEventUiState.withDerived(): CreateEventUiState = copy(
     selectedGroupName = groups.firstOrNull { it.id == selectedGroupId }?.name
 )
 
+/**
+ * The tests a route asked to pre-check, minus any the catalog doesn't know (a custom test deleted
+ * since the link was built). Null while the catalog hasn't loaded, so the caller waits for it.
+ */
+internal fun requestedTestSelection(requested: Set<String>, catalogIds: Set<String>): Set<String>? =
+    if (catalogIds.isEmpty()) null else requested.filterTo(LinkedHashSet()) { it in catalogIds }
+
 sealed interface CreateEventAction {
     data class SetEventName(val name: String) : CreateEventAction
     data class SelectGroup(val groupId: String) : CreateEventAction
@@ -105,6 +113,10 @@ class CreateEventViewModel @Inject constructor(
     private val recommendationId: String? = savedStateHandle["recommendationId"]
     private var recommendationApplied = false
 
+    /** Tests pre-checked by the Tests Library's "Start Testing" — applied once, when the catalog loads. */
+    private val requestedTestIds: Set<String> = parseIdListArg(savedStateHandle["testIds"])
+    private var requestedTestsApplied = requestedTestIds.isEmpty()
+
     init {
         viewModelScope.launch {
             combine(peopleRepository.getAllGroups(), peopleRepository.getGroupAthleteCounts()) { groups, counts ->
@@ -125,6 +137,13 @@ class CreateEventViewModel @Inject constructor(
                         expandedCategoryId = state.expandedCategoryId,
                         presets = buildPresets(categories, tests)
                     )
+                }
+                if (!requestedTestsApplied) {
+                    requestedTestSelection(requestedTestIds, tests.mapTo(HashSet()) { it.id })?.let { toSelect ->
+                        requestedTestsApplied = true
+                        // Union, not replace: a recommendation may already have checked some.
+                        _uiState.update { it.copy(selectedTestIds = it.selectedTestIds + toSelect).withDerived() }
+                    }
                 }
             }
         }

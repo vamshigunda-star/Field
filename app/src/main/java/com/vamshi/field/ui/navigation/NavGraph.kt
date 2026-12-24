@@ -207,6 +207,16 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
                 },
                 onNavigateToCreateTest = {
                     navController.navigate(Screen.CustomTest.createRoute())
+                },
+                onStartGroupTesting = { testIds ->
+                    navController.navigate(Screen.CreateEvent.createRoute(testIds = testIds)) {
+                        launchSingleTop = true
+                    }
+                },
+                onStartIndividualTest = { testIds ->
+                    navController.navigate(Screen.QuickTest.createRoute(testIds = testIds, mode = "individual")) {
+                        launchSingleTop = true
+                    }
                 }
             )
         }
@@ -247,7 +257,8 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
         composable(
             route = Screen.CreateEvent.route,
             arguments = listOf(
-                navArgument("recommendationId") { type = NavType.StringType; nullable = true; defaultValue = null }
+                navArgument("recommendationId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("testIds") { type = NavType.StringType; nullable = true; defaultValue = null }
             ),
             enterTransition = { slideInHorizontally(animationSpec = tween(200, easing = FastOutSlowInEasing)) { fullWidth -> fullWidth / 4 } + fadeIn(animationSpec = tween(200)) },
             exitTransition = { slideOutHorizontally(animationSpec = tween(200, easing = FastOutSlowInEasing)) { fullWidth -> -fullWidth / 4 } + fadeOut(animationSpec = tween(200)) },
