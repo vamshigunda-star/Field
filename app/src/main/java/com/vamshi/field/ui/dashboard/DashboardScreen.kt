@@ -1,9 +1,6 @@
 package com.vamshi.field.ui.dashboard
 
-import com.vamshi.field.ui.dashboard.components.TestModeCornerArt
-import com.vamshi.field.ui.dashboard.components.TestModeArt
 import com.vamshi.field.ui.dashboard.components.QuickActionGlyph
-import com.vamshi.field.ui.dashboard.components.QuickActionCornerArt
 import com.vamshi.field.ui.dashboard.components.QuickAction
 import androidx.compose.material.icons.filled.SportsGymnastics
 import androidx.compose.material.icons.filled.SportsHandball
@@ -211,7 +208,6 @@ fun DashboardContent(
                             title = "Individual Test",
                             subtitle = "One athlete, with norms",
                             icon = Icons.Default.Person,
-                            art = TestModeArt.INDIVIDUAL,
                             tint = SportBlue,
                             tileColor = BlueIconBg,
                             onClick = { onAction(DashboardAction.OnIndividualTestClick) },
@@ -221,7 +217,6 @@ fun DashboardContent(
                             title = "Quick Test",
                             subtitle = "No roster needed",
                             icon = Icons.Default.Bolt,
-                            art = TestModeArt.QUICK,
                             tint = SportOrange,
                             tileColor = PeachIconBg,
                             onClick = { onAction(DashboardAction.OnQuickTestClick) },
@@ -585,15 +580,13 @@ private fun BoxScope.HeroFigure(icon: ImageVector, x: Float, y: Float, size: Flo
 }
 
 /**
- * Individual / Quick test: a centred icon tile, title and one line, like the Quick Actions below,
- * with a small drawing of what the mode is for in the top-right corner ([TestModeCornerArt]).
+ * Individual / Quick test: a centred icon tile, title and one line, like the Quick Actions below.
  */
 @Composable
 private fun TestModeCard(
     title: String,
     subtitle: String,
     icon: ImageVector,
-    art: TestModeArt,
     tint: Color,
     tileColor: Color,
     onClick: () -> Unit,
@@ -618,14 +611,6 @@ private fun TestModeCard(
                 .clip(shape)
                 .background(surface)
         ) {
-            TestModeCornerArt(
-                mode = art,
-                accent = tint,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 10.dp, end = 10.dp)
-                    .size(42.dp)
-            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1049,9 +1034,7 @@ internal fun shortAxisLabel(axis: RadarAxisScore): String {
 }
 
 /**
- * A quick action: a tinted circle holding a two-part glyph, the label, and a small line
- * drawing in the top-right corner (see [QuickActionCornerArt]). The art sits behind the
- * content and is decoration only, so the card still reads as icon + label.
+ * A quick action: a tinted circle holding a two-part glyph, and the label.
  */
 @Composable
 private fun QuickActionCard(
@@ -1077,16 +1060,6 @@ private fun QuickActionCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Box(Modifier.fillMaxSize()) {
-            QuickActionCornerArt(
-                action = action,
-                accent = tint,
-                // Top-right, beside the circle: the one corner the label never reaches, so the
-                // whole drawing fits inside the card at full strength.
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 10.dp, end = 10.dp)
-                    .size(42.dp)
-            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
