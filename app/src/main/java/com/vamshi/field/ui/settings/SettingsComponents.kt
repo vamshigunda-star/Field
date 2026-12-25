@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.settings
 
+import com.vamshi.field.ui.components.FieldTextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,7 +37,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -265,7 +265,7 @@ private fun ConnectedRow(email: String?, signOutEnabled: Boolean, onSignOut: () 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onSignOut, enabled = signOutEnabled) { Text("Sign out") }
+        FieldTextButton(onClick = onSignOut, enabled = signOutEnabled) { Text("Sign out") }
     }
 }
 

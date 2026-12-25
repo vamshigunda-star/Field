@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.testing
 
+import com.vamshi.field.ui.theme.primaryText
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -208,7 +209,7 @@ private fun TestingGridContent(
                         Text(
                             text = if (hasResults) "$uniqueAthletesTested/$totalAthletes Athletes • $totalResults Recorded" else "Tap score field to record",
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (hasResults) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (hasResults) MaterialTheme.colorScheme.primaryText else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

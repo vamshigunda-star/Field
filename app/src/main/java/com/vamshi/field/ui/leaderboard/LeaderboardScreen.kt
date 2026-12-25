@@ -1,5 +1,7 @@
 package com.vamshi.field.ui.leaderboard
 
+import com.vamshi.field.ui.theme.primaryText
+import com.vamshi.field.ui.components.FieldOutlinedButton
 import com.vamshi.field.ui.components.AsymmetryChip
 import com.vamshi.field.ui.components.SideScoreTable
 import com.vamshi.field.domain.model.standards.formatScore
@@ -27,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
@@ -142,7 +143,7 @@ private fun ErrorState(
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center
             )
-            OutlinedButton(onClick = onDismiss) {
+            FieldOutlinedButton(onClick = onDismiss) {
                 Text("Dismiss")
             }
         }
@@ -162,7 +163,9 @@ private fun LeaderboardBody(
     ) {
         // Test selection tabs
         ScrollableTabRow(
-            selectedTabIndex = uiState.tests.indexOfFirst { it.id == uiState.selectedTestId }.coerceAtLeast(0)
+            selectedTabIndex = uiState.tests.indexOfFirst { it.id == uiState.selectedTestId }.coerceAtLeast(0),
+            // The selected tab's label takes this colour; `primary` is unreadable on the dark bar.
+            contentColor = MaterialTheme.colorScheme.primaryText
         ) {
             uiState.tests.forEach { test ->
                 Tab(

@@ -1,5 +1,7 @@
 package com.vamshi.field.ui.customtest
 
+import com.vamshi.field.ui.theme.primaryText
+import com.vamshi.field.ui.components.FieldTextButton
 import com.vamshi.field.domain.model.standards.formatScore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -137,7 +139,7 @@ fun CustomTestContent(
         Snackbar(
             modifier = Modifier.padding(16.dp),
             action = {
-                TextButton(onClick = { onAction(CustomTestAction.OnDismissError) }) { Text("Dismiss") }
+                FieldTextButton(onClick = { onAction(CustomTestAction.OnDismissError) }) { Text("Dismiss") }
             }
         ) {
             Text(uiState.errorMessage)
@@ -337,7 +339,7 @@ private fun DirectionSelector(
 @Composable
 private fun brandChipColors() = FilterChipDefaults.filterChipColors(
     selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-    selectedLabelColor = MaterialTheme.colorScheme.primary,
+    selectedLabelColor = MaterialTheme.colorScheme.primaryText,
     containerColor = MaterialTheme.colorScheme.surface,
     labelColor = MaterialTheme.colorScheme.onSurfaceVariant
 )
@@ -357,7 +359,7 @@ private fun brandChipBorder(selected: Boolean) = BorderStroke(
 @Composable
 private fun directionSegmentColors() = SegmentedButtonDefaults.colors(
     activeContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-    activeContentColor = MaterialTheme.colorScheme.primary,
+    activeContentColor = MaterialTheme.colorScheme.primaryText,
     activeBorderColor = MaterialTheme.colorScheme.primary,
     inactiveContainerColor = MaterialTheme.colorScheme.surface,
     inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.components.testing
 
+import com.vamshi.field.ui.theme.readableAccentText
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -185,7 +186,7 @@ fun CategoryAccordionHeader(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = accentColor,
+                                    color = MaterialTheme.colorScheme.readableAccentText(accentColor),
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -294,7 +295,7 @@ fun TestSelectionCard(
                     text = test.name,
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
                     fontWeight = FontWeight.Bold,
-                    color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface,
+                    color = if (isSelected) MaterialTheme.colorScheme.readableAccentText(accentColor) else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

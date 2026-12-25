@@ -1,5 +1,7 @@
 package com.vamshi.field.ui.roster
 
+import com.vamshi.field.ui.theme.primaryText
+import com.vamshi.field.ui.components.FieldTextButton
 import com.vamshi.field.ui.util.countOf
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.*
@@ -285,7 +287,7 @@ fun ModernAthleteCard(
                         initials, 
                         fontWeight = FontWeight.Bold, 
                         fontSize = 14.sp,
-                        color = ElectricBlue
+                        color = MaterialTheme.colorScheme.primaryText
                     )
                 }
             }
@@ -514,7 +516,7 @@ fun ModernGroupCard(
                     }
                     
                     // Add Athlete button at the bottom of the list
-                    TextButton(
+                    FieldTextButton(
                         onClick = onAddMember,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -523,7 +525,7 @@ fun ModernGroupCard(
                     ) {
                         Icon(Icons.Default.PersonAdd, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Add Athlete", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Add Athlete", color = MaterialTheme.colorScheme.primaryText, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -573,7 +575,7 @@ fun AvatarStack(members: List<Individual>) {
                         "${member.firstName.first()}${member.lastName.first()}".uppercase(),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        color = ElectricBlue
+                        color = MaterialTheme.colorScheme.primaryText
                     )
                 }
             }
@@ -642,7 +644,7 @@ fun ContextualActionBar(selectedCount: Int, onAddToGroup: () -> Unit) {
                     fontWeight = FontWeight.Bold
                 )
             }
-            TextButton(onClick = onAddToGroup) {
+            FieldTextButton(onClick = onAddToGroup) {
                 Text("CHOOSE", color = Color.White, fontWeight = FontWeight.ExtraBold)
             }
         }
@@ -676,7 +678,7 @@ fun AddToGroupSelectionSheet(
                     }
                 }
                 item {
-                    TextButton(onClick = onCreateGroup) {
+                    FieldTextButton(onClick = onCreateGroup) {
                         Icon(Icons.Default.Add, contentDescription = null)
                         Text("Create New Group")
                     }
@@ -710,7 +712,7 @@ fun ConfirmationDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            FieldTextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
         }
@@ -724,7 +726,7 @@ fun ErrorState(message: String, onDismiss: () -> Unit) {
             Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
             Spacer(modifier = Modifier.height(8.dp))
             Text(message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            TextButton(onClick = onDismiss) { Text("Dismiss") }
+            FieldTextButton(onClick = onDismiss) { Text("Dismiss") }
         }
     }
 }
@@ -855,7 +857,7 @@ fun ManageGroupMembersSheet(
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     athlete.firstName.first().toString().uppercase(),
-                                    color = if (isInGroup) ElectricBlue else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (isInGroup) MaterialTheme.colorScheme.primaryText else MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = FontWeight.Bold
                                 )
                             }

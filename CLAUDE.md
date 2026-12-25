@@ -83,6 +83,11 @@ Presentation (ui/) → Domain (domain/) ← Data (data/)
     and every screen that worked around that grew its own thresholds — the grid sat at 60/30,
     the radar at 75/40 and the trend bands at 70/35 while the reports used 80/40, so one athlete
     could read Yellow on one screen and Red on the next.
+- **Blue text uses `colorScheme.primaryText`, never `primary`** (`ui/theme/TextColors.kt`). Electric
+  Blue is a fill colour: as text on the dark surface it's ~2.5:1. `primaryText` lifts it in dark
+  mode and is identical to `primary` in light. Fills, borders and icon tints keep `primary`. Use
+  `FieldTextButton` / `FieldOutlinedButton` (`ui/components/FieldButtons.kt`) instead of Material's,
+  whose labels default to `primary`.
 - Lists inside Compose MUST use `key = { it.id }` to avoid `O(N)` recomposition lag.
 - Complex state derivations (like O(N) list find operations) must be hoisted to the ViewModel/UseCase and never computed in the Composable render phase.
 

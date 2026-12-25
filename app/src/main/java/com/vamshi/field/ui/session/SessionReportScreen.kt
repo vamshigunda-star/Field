@@ -1,5 +1,7 @@
 package com.vamshi.field.ui.session
 
+import com.vamshi.field.ui.theme.primaryText
+import com.vamshi.field.ui.components.FieldTextButton
 import com.vamshi.field.domain.model.standards.InputParadigm
 import com.vamshi.field.domain.model.reports.PerformanceThresholds
 import com.vamshi.field.domain.model.standards.formatScore
@@ -54,7 +56,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -144,12 +145,12 @@ fun SessionReportScreen(
             title = { Text("Delete Event?") },
             text = { Text("Are you sure you want to permanently delete this event and all associated test results? This cannot be undone.") },
             confirmButton = {
-                TextButton(onClick = { viewModel.onAction(SessionReportAction.OnConfirmDelete) }) {
+                FieldTextButton(onClick = { viewModel.onAction(SessionReportAction.OnConfirmDelete) }) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.onAction(SessionReportAction.OnDismissDelete) }) {
+                FieldTextButton(onClick = { viewModel.onAction(SessionReportAction.OnDismissDelete) }) {
                     Text("Cancel")
                 }
             }
@@ -562,7 +563,7 @@ fun MissingDataCard(
                 ) {
                     Text(
                         "Resume testing",
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.primaryText,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable(onClick = onResume)
@@ -731,7 +732,7 @@ fun StatSummaryItem(
         ) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(3.dp))
-            Text(valueStr, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+            Text(valueStr, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primaryText)
             if (unit.isNotBlank()) {
                 Text(unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
             }

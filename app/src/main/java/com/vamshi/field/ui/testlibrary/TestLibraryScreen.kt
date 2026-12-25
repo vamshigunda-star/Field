@@ -1,5 +1,8 @@
 package com.vamshi.field.ui.testlibrary
 
+import com.vamshi.field.ui.theme.primaryText
+import com.vamshi.field.ui.components.FieldOutlinedButton
+import com.vamshi.field.ui.components.FieldTextButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -225,7 +228,7 @@ private fun SelectionBar(count: Int, onAction: (TestLibraryAction) -> Unit) {
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = { onAction(TestLibraryAction.OnClearSelection) }) {
+            FieldTextButton(onClick = { onAction(TestLibraryAction.OnClearSelection) }) {
                 Text("Clear")
             }
             Button(onClick = { onAction(TestLibraryAction.OnOpenStartSheet) }) {
@@ -353,7 +356,7 @@ private fun DeleteTestDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onAction(TestLibraryAction.OnConfirmDeleteTest) }) {
+            FieldTextButton(onClick = { onAction(TestLibraryAction.OnConfirmDeleteTest) }) {
                 Text(
                     if (archiving) "Archive" else "Delete",
                     color = MaterialTheme.colorScheme.error
@@ -361,7 +364,7 @@ private fun DeleteTestDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = { onAction(TestLibraryAction.OnDismissDeleteDialog) }) {
+            FieldTextButton(onClick = { onAction(TestLibraryAction.OnDismissDeleteDialog) }) {
                 Text("Cancel")
             }
         }
@@ -395,7 +398,7 @@ private fun ErrorState(
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center
             )
-            OutlinedButton(onClick = onDismiss) {
+            FieldOutlinedButton(onClick = onDismiss) {
                 Text("Dismiss")
             }
         }
@@ -839,7 +842,7 @@ private fun CustomBadge() {
             "Custom",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.primaryText,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
     }
@@ -915,7 +918,7 @@ private fun TestDetailPane(test: FitnessTest, onAction: (TestLibraryAction) -> U
         // Seeded tests are read-only; only coach-authored tests can be edited or removed.
         if (test.source == TestSource.USER) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(
+                FieldOutlinedButton(
                     onClick = { onAction(TestLibraryAction.OnEditTest(test.id)) },
                     shape = RoundedCornerShape(20.dp)
                 ) {
@@ -923,7 +926,7 @@ private fun TestDetailPane(test: FitnessTest, onAction: (TestLibraryAction) -> U
                     Spacer(Modifier.width(6.dp))
                     Text("Edit")
                 }
-                OutlinedButton(
+                FieldOutlinedButton(
                     onClick = { onAction(TestLibraryAction.OnRequestDeleteTest(test.id)) },
                     shape = RoundedCornerShape(20.dp),
                     colors = ButtonDefaults.outlinedButtonColors(

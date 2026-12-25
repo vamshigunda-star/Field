@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.dashboard
 
+import com.vamshi.field.ui.theme.primaryText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -316,7 +317,7 @@ private fun HowToUseEntry(onClick: () -> Unit) {
                 withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
                     append("New to Field? ")
                 }
-                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)) {
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primaryText, fontWeight = FontWeight.SemiBold)) {
                     append("Start here")
                 }
             },

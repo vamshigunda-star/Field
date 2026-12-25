@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.update
 
+import com.vamshi.field.ui.components.FieldTextButton
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -23,7 +24,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -248,7 +248,7 @@ private fun UpdateBannerContent(
                 )
                 when (state) {
                     UpdateBannerState.Available -> {
-                        TextButton(
+                        FieldTextButton(
                             onClick = onLater,
                             colors = ButtonDefaults.textButtonColors(contentColor = foreground)
                         ) { Text("Later") }

@@ -2,6 +2,8 @@
 
 package com.vamshi.field.ui.testing.stopwatch
 
+import com.vamshi.field.ui.theme.primaryText
+import com.vamshi.field.ui.components.FieldTextButton
 import com.vamshi.field.ui.components.SidePicker
 import com.vamshi.field.ui.util.countOf
 import androidx.compose.foundation.BorderStroke
@@ -140,12 +142,12 @@ private fun DiscardPendingDialog(count: Int, onConfirm: () -> Unit, onDismiss: (
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            FieldTextButton(onClick = onConfirm) {
                 Text("Discard", color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Keep editing") }
+            FieldTextButton(onClick = onDismiss) { Text("Keep editing") }
         }
     )
 }
@@ -497,7 +499,7 @@ private fun IndividualModeContent(
                     text = if (selectedIsDone) "All ${countOf(currentAthlete.totalTrials, "trial")} recorded · tap a time to edit"
                     else "Trial ${currentAthlete.currentTrial} of ${currentAthlete.totalTrials}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.primaryText,
                     textAlign = TextAlign.Center
                 )
                 if (medicalAlertText(currentAthlete.medicalAlert, currentAthlete.isRestricted) != null) {
@@ -547,7 +549,7 @@ private fun IndividualModeContent(
                 }
             }
             if (isRunning) {
-                TextButton(onClick = { onAction(StopwatchAction.OnCancelRun) }) {
+                FieldTextButton(onClick = { onAction(StopwatchAction.OnCancelRun) }) {
                     Text("Cancel run (false start), nothing saved")
                 }
             }
@@ -662,7 +664,7 @@ private fun LastTrialCard(trial: LastTrial, onUndo: () -> Unit) {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = fg)
                 }
             }
-            TextButton(onClick = onUndo) {
+            FieldTextButton(onClick = onUndo) {
                 Text(if (saved) "Undo" else "Retry", color = fg, fontWeight = FontWeight.Bold)
             }
         }
@@ -735,7 +737,7 @@ private fun SummaryStat(label: String, value: Int, color: Color) {
 private fun GroupStartModeContent(uiState: StopwatchUiState, onAction: (StopwatchAction) -> Unit, padding: PaddingValues) {
     val haptic = LocalHapticFeedback.current
     Column(modifier = Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Heat ${uiState.currentHeatNumber} of ${uiState.totalHeats}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+        Text("Heat ${uiState.currentHeatNumber} of ${uiState.totalHeats}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primaryText, modifier = Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(16.dp))
         StopwatchDisplay(elapsedMs = uiState.elapsedMs)
         Spacer(Modifier.height(16.dp))
@@ -754,7 +756,7 @@ private fun GroupStartModeContent(uiState: StopwatchUiState, onAction: (Stopwatc
             ) { Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { Text("START SESSION", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White) } }
         } else {
             // A false start in a heat had no way out: START disappeared and nothing replaced it.
-            TextButton(onClick = { onAction(StopwatchAction.OnCancelRun) }) {
+            FieldTextButton(onClick = { onAction(StopwatchAction.OnCancelRun) }) {
                 Text("Cancel run (false start), nothing saved")
             }
         }
@@ -783,7 +785,7 @@ private fun GroupStartModeContent(uiState: StopwatchUiState, onAction: (Stopwatc
             title = { Text("Missing Entries") },
             text = { Text("Some athletes do not have recorded times. What would you like to do?") },
             confirmButton = {
-                TextButton(onClick = {
+                FieldTextButton(onClick = {
                     onAction(StopwatchAction.OnDismissMissingEntriesDialog)
                     onAction(StopwatchAction.OnSubmitPending)
                 }) {
@@ -791,7 +793,7 @@ private fun GroupStartModeContent(uiState: StopwatchUiState, onAction: (Stopwatc
                 }
             },
             dismissButton = {
-                TextButton(onClick = { onAction(StopwatchAction.OnDismissMissingEntriesDialog) }) {
+                FieldTextButton(onClick = { onAction(StopwatchAction.OnDismissMissingEntriesDialog) }) {
                     Text("Cancel")
                 }
             }
@@ -1008,7 +1010,7 @@ private fun GroupAthleteRow(
                         modifier = Modifier.height(20.dp).scale(0.65f)
                     )
                 }
-                !isAbsent -> Text("TAP TO FINISH", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                !isAbsent -> Text("TAP TO FINISH", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primaryText, fontWeight = FontWeight.Bold)
                 else -> Spacer(Modifier.width(1.dp))
             }
         }
@@ -1036,7 +1038,7 @@ private fun EditTimeDialog(
                     style = MaterialTheme.typography.displayMedium,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primaryText
                 )
                 Spacer(Modifier.height(24.dp))
                 val keys = listOf(
@@ -1068,10 +1070,10 @@ private fun EditTimeDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(displayMs) }) { Text("Save") }
+            FieldTextButton(onClick = { onSave(displayMs) }) { Text("Save") }
         },
         dismissButton = {
-            TextButton(
+            FieldTextButton(
                 onClick = { onClear(); onDismiss() },
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
             ) { Text("Clear Entry") }

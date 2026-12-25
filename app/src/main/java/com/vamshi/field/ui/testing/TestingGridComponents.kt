@@ -1,5 +1,7 @@
 package com.vamshi.field.ui.testing
 
+import com.vamshi.field.ui.theme.primaryText
+import com.vamshi.field.ui.components.FieldTextButton
 import com.vamshi.field.domain.model.testing.BodySide
 import com.vamshi.field.ui.components.SidePicker
 import com.vamshi.field.domain.model.standards.InputParadigm
@@ -58,7 +60,6 @@ import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -138,7 +139,7 @@ fun TimingChoiceDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            FieldTextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
         }
@@ -198,7 +199,7 @@ private fun TimingOptionCard(
                             Text(
                                 text = "Default",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.primaryText,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                             )
@@ -233,12 +234,12 @@ fun DeleteResultDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            FieldTextButton(onClick = onConfirm) {
                 Text("Delete", color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            FieldTextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
 }
@@ -602,7 +603,7 @@ fun ScoreCell(
                     )
                     Text(
                         if (sideLabel != null) "Enter" else "Enter Result",
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.primaryText,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -725,7 +726,7 @@ fun ScoreEntryDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (currentResult != null) {
-                        TextButton(onClick = onDeleteSaved, modifier = Modifier.weight(1f)) {
+                        FieldTextButton(onClick = onDeleteSaved, modifier = Modifier.weight(1f)) {
                             Text("Delete saved", color = MaterialTheme.colorScheme.error)
                         }
                     }
@@ -778,7 +779,7 @@ fun ErrorState(message: String, onDismiss: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Default.ErrorOutline, null, Modifier.size(48.dp), MaterialTheme.colorScheme.error)
             Text(message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = onDismiss) { Text("Dismiss") }
+            FieldTextButton(onClick = onDismiss) { Text("Dismiss") }
         }
     }
 }
@@ -870,10 +871,10 @@ fun TestingCompleteDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                TextButton(onClick = onContinueTesting) {
+                FieldTextButton(onClick = onContinueTesting) {
                     Text("Continue Editing")
                 }
-                TextButton(onClick = onBackToDashboard) {
+                FieldTextButton(onClick = onBackToDashboard) {
                     Text("Dashboard")
                 }
             }
@@ -911,11 +912,11 @@ fun LeaveTestingDialog(
         dismissButton = {
             Row {
                 if (!hasResults) {
-                    TextButton(onClick = onDiscard) {
+                    FieldTextButton(onClick = onDiscard) {
                         Text("Discard", color = MaterialTheme.colorScheme.error)
                     }
                 }
-                TextButton(onClick = onLeave) {
+                FieldTextButton(onClick = onLeave) {
                     Text(if (hasResults) "Leave" else "Keep for later")
                 }
             }

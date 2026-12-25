@@ -1,5 +1,9 @@
 package com.vamshi.field.ui.testing
 
+import com.vamshi.field.ui.components.testing.SelectTestsHeaderRow
+import com.vamshi.field.ui.theme.primaryText
+import com.vamshi.field.ui.components.FieldOutlinedButton
+import com.vamshi.field.ui.components.FieldTextButton
 import com.vamshi.field.ui.util.countOf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -223,7 +227,7 @@ fun CreateEventContent(
         Snackbar(
             modifier = Modifier.padding(16.dp),
             action = {
-                TextButton(onClick = { onAction(CreateEventAction.ClearError) }) {
+                FieldTextButton(onClick = { onAction(CreateEventAction.ClearError) }) {
                     Text("Dismiss")
                 }
             }
@@ -271,12 +275,12 @@ private fun SavePresetDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = name.isNotBlank()) {
+            FieldTextButton(onClick = onConfirm, enabled = name.isNotBlank()) {
                 Text("Save list")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            FieldTextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
 }
@@ -306,7 +310,7 @@ private fun InternalErrorState(
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center
             )
-            OutlinedButton(onClick = onDismiss) {
+            FieldOutlinedButton(onClick = onDismiss) {
                 Text("Dismiss")
             }
         }
@@ -431,7 +435,7 @@ private fun CreateEventBody(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
                             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                            focusedLabelColor = MaterialTheme.colorScheme.primary,
+                            focusedLabelColor = MaterialTheme.colorScheme.primaryText,
                             unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                             focusedContainerColor = MaterialTheme.colorScheme.surface
                         )
@@ -500,7 +504,7 @@ private fun CreateEventBody(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        focusedLabelColor = MaterialTheme.colorScheme.primaryText,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                         focusedContainerColor = MaterialTheme.colorScheme.surface
                     )
@@ -530,44 +534,10 @@ private fun CreateEventBody(
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Select Tests",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Text(
-                                        text = "${uiState.allTests.size} Tests Available",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
-                                ) {
-                                    Text(
-                                        text = "${uiState.categories.size} Categories",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
+                        SelectTestsHeaderRow(
+                            testCount = uiState.allTests.size,
+                            categoryCount = uiState.categories.size
+                        )
                         Text(
                             text = "Choose one or more tests from the categories below. Tap any category to expand tests.",
                             style = MaterialTheme.typography.bodySmall,
@@ -872,18 +842,19 @@ private fun EventDatePickerDialog(eventDate: Long, onConfirm: (Long) -> Unit, on
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(
+            FieldTextButton(
                 onClick = { pickerState.selectedDateMillis?.let(onConfirm) },
                 enabled = pickerState.selectedDateMillis != null
             ) { Text("OK") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            FieldTextButton(onClick = onDismiss) { Text("Cancel") }
         }
     ) {
         DatePicker(
             state = pickerState,
-            title = { Text("Date of testing", modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) }
+            title = { Text("Date of testing", modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) },
+            colors = DatePickerDefaults.colors(todayContentColor = MaterialTheme.colorScheme.primaryText)
         )
     }
 }

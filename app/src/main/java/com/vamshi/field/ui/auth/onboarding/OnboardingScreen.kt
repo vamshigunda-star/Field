@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.auth.onboarding
 
+import com.vamshi.field.ui.components.FieldTextButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -168,7 +168,7 @@ fun OnboardingContent(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                TextButton(
+                FieldTextButton(
                     onClick = onNavigateToRestore,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {

@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.athlete
 
+import com.vamshi.field.ui.theme.primaryText
 import com.vamshi.field.domain.model.reports.describe
 import com.vamshi.field.ui.components.AsymmetryChip
 import com.vamshi.field.ui.components.SideScoresLine
@@ -414,7 +415,7 @@ fun IndividualTestBreakdownCard(
                         Text(
                             text = "Show all ${countOf(tiles.size, "test")}",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primaryText
                         )
                         Spacer(Modifier.width(4.dp))
                         Icon(

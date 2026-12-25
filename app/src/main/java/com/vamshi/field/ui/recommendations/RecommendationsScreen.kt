@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.recommendations
 
+import com.vamshi.field.ui.components.FieldOutlinedButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -132,7 +133,7 @@ private fun ErrorState(message: String, modifier: Modifier = Modifier, onDismiss
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center
             )
-            OutlinedButton(onClick = onDismiss) {
+            FieldOutlinedButton(onClick = onDismiss) {
                 Text("Dismiss")
             }
         }

@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.report
 
+import com.vamshi.field.ui.components.FieldTextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,7 +47,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -200,12 +200,12 @@ fun ReportScreen(
                 title = { Text("Delete Event?") },
                 text = { Text("Are you sure you want to permanently delete this event and all associated test results? This cannot be undone.") },
                 confirmButton = {
-                    TextButton(onClick = { viewModel.onAction(ReportsHubAction.ConfirmDeleteEvent) }) {
+                    FieldTextButton(onClick = { viewModel.onAction(ReportsHubAction.ConfirmDeleteEvent) }) {
                         Text("Delete", color = MaterialTheme.colorScheme.error)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { viewModel.onAction(ReportsHubAction.DismissDeleteEvent) }) {
+                    FieldTextButton(onClick = { viewModel.onAction(ReportsHubAction.DismissDeleteEvent) }) {
                         Text("Cancel")
                     }
                 }

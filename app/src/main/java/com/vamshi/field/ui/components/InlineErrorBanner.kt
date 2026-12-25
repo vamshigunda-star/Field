@@ -11,7 +11,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +41,7 @@ fun InlineErrorBanner(
             Text(message, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (retryLabel != null && onRetry != null) {
-                    TextButton(onClick = onRetry) { Text(retryLabel) }
+                    FieldTextButton(onClick = onRetry) { Text(retryLabel) }
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = "Dismiss")

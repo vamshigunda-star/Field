@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.components
 
+import com.vamshi.field.ui.theme.primaryText
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -93,7 +94,7 @@ fun CollapsibleSectionHeader(
                         text = badgeText,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = badgeTextColor ?: MaterialTheme.colorScheme.primary,
+                        color = badgeTextColor ?: MaterialTheme.colorScheme.primaryText,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)

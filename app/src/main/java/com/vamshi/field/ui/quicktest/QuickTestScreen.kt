@@ -1,5 +1,9 @@
 package com.vamshi.field.ui.quicktest
 
+import com.vamshi.field.ui.components.testing.SelectTestsHeaderRow
+import com.vamshi.field.ui.theme.primaryText
+import com.vamshi.field.ui.components.FieldOutlinedButton
+import com.vamshi.field.ui.components.FieldTextButton
 import com.vamshi.field.ui.util.countOf
 import com.vamshi.field.domain.model.testing.BodySide
 import com.vamshi.field.ui.components.SidePicker
@@ -64,14 +68,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -240,7 +242,7 @@ fun QuickTestContent(
                         Snackbar(
                             modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
                             action = {
-                                TextButton(onClick = { onAction(QuickTestAction.OnDismissError) }) {
+                                FieldTextButton(onClick = { onAction(QuickTestAction.OnDismissError) }) {
                                     Text("Dismiss")
                                 }
                             }
@@ -267,7 +269,7 @@ fun QuickTestContent(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { onAction(QuickTestAction.OnDismissDelete) }) {
+                FieldTextButton(onClick = { onAction(QuickTestAction.OnDismissDelete) }) {
                     Text("Cancel")
                 }
             }
@@ -327,7 +329,7 @@ private fun SetupStep(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        focusedLabelColor = MaterialTheme.colorScheme.primaryText,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                         focusedContainerColor = MaterialTheme.colorScheme.surface
                     )
@@ -393,7 +395,7 @@ private fun SetupStep(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        focusedLabelColor = MaterialTheme.colorScheme.primaryText,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                         focusedContainerColor = MaterialTheme.colorScheme.surface
                     )
@@ -503,44 +505,10 @@ private fun SetupStep(
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Select Tests",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Text(
-                                        text = "${uiState.allTests.size} Tests Available",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
-                                ) {
-                                    Text(
-                                        text = "${uiState.categories.size} Categories",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
+                        SelectTestsHeaderRow(
+                            testCount = uiState.allTests.size,
+                            categoryCount = uiState.categories.size
+                        )
                         Text(
                             text = "Choose one or more tests from the categories below. Tap any category to expand tests.",
                             style = MaterialTheme.typography.bodySmall,
@@ -849,7 +817,7 @@ fun QuickTestScoreCell(savedResult: RecordedTestResult?, sideLabel: String? = nu
                     )
                     Text(
                         if (sideLabel != null) "Enter" else "Enter Result",
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.primaryText,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -969,7 +937,7 @@ fun QuickScoreEntryDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (currentResult != null) {
-                        TextButton(onClick = onDeleteSaved, modifier = Modifier.weight(1f)) {
+                        FieldTextButton(onClick = onDeleteSaved, modifier = Modifier.weight(1f)) {
                             Text("Delete saved", color = MaterialTheme.colorScheme.error)
                         }
                     }
@@ -978,7 +946,7 @@ fun QuickScoreEntryDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            FieldTextButton(onClick = onDismiss) { Text("Close") }
         }
     )
 }
@@ -1078,7 +1046,7 @@ private fun CompleteStep(
 
             if (!uiState.isGuest) {
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(
+                FieldOutlinedButton(
                     onClick = { onAction(QuickTestAction.OnRequestDelete) },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = MaterialTheme.shapes.large,

@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.settings
 
+import com.vamshi.field.ui.components.FieldTextButton
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -268,7 +269,7 @@ fun SettingsContent(
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    FieldTextButton(
                         onClick = { onAction(SettingsAction.RestoreData) },
                         enabled = uiState.selectedBackupId != null,
                     ) {
@@ -276,7 +277,7 @@ fun SettingsContent(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { onAction(SettingsAction.DismissRestoreConfirmation) }) {
+                    FieldTextButton(onClick = { onAction(SettingsAction.DismissRestoreConfirmation) }) {
                         Text("Cancel")
                     }
                 },

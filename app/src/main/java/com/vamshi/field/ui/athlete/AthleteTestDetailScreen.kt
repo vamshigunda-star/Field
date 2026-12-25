@@ -1,5 +1,8 @@
 package com.vamshi.field.ui.athlete
 
+import com.vamshi.field.ui.theme.primaryText
+import com.vamshi.field.ui.components.FieldOutlinedButton
+import com.vamshi.field.ui.components.FieldTextButton
 import com.vamshi.field.domain.model.testing.BodySide
 import com.vamshi.field.ui.components.SidePicker
 import com.vamshi.field.domain.model.standards.formatScore
@@ -43,11 +46,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -124,7 +125,7 @@ fun AthleteTestDetailScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.onAction(AthleteTestDetailAction.OnDismissDelete) }) {
+                FieldTextButton(onClick = { viewModel.onAction(AthleteTestDetailAction.OnDismissDelete) }) {
                     Text("Cancel")
                 }
             }
@@ -239,7 +240,7 @@ private fun DetailBody(
                                     text = countOf(data.attempts.size, "attempt"),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = ElectricBlue,
+                                    color = MaterialTheme.colorScheme.primaryText,
                                     maxLines = 1,
                                     softWrap = false,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -343,7 +344,7 @@ private fun DetailBody(
                         )
 
                         if (data.peerLeaderboard != null) {
-                            OutlinedButton(
+                            FieldOutlinedButton(
                                 onClick = { onAction(AthleteTestDetailAction.OnOpenPeerSheet) },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                 modifier = Modifier.height(32.dp)
@@ -535,7 +536,7 @@ private fun AttemptRowView(row: AttemptRow, unit: String, inputParadigm: InputPa
                         text = formatScore(row.rawScore, inputParadigm),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primaryText
                     )
                     Text(
                         text = unit,
