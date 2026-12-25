@@ -50,7 +50,7 @@ Presentation (ui/) → Domain (domain/) ← Data (data/)
 - **Version:** Room database is currently at **Version 18**.
 - **Seeding:** The DB ships prepackaged (`createFromAsset("database/alearning.db")`, built by `tools/build_prepackaged_db.py` from the CSVs in `assets/`). `SeedDataManager` then tops up from those CSVs unless the prepackaged catalog is already current.
 - **Catalog stamp:** the build script writes its catalog generation into `catalog_metadata`
-  (`catalog_version` → e.g. `v35`), and `SeedDataManager` skips the CSV import outright when that
+  (`catalog_version` → e.g. `v36`), and `SeedDataManager` skips the CSV import outright when that
   stamp matches `SeedDataManager.CATALOG_VERSION`. This is what makes a fresh install fast: the
   asset and the CSVs are generated from the same source at build time, so importing them again
   rewrites ~2.4k identical norm rows. Skipping it cut first launch from 13.6s to 6.2s.
@@ -62,7 +62,7 @@ Presentation (ui/) → Domain (domain/) ← Data (data/)
   Room refuses to open an asset whose identity hash disagrees with the compiled schema, so any
   schema change means: build once to export the new JSON, copy its `identityHash` into the script,
   then regenerate.
-- **Seed Flag:** Guarded by a versioned SharedPreferences key (`KEY_SEEDED_VERSION` in `SeedDataManager`, currently `data_seeded_version_v35`).
+- **Seed Flag:** Guarded by a versioned SharedPreferences key (`KEY_SEEDED_VERSION` in `SeedDataManager`, currently `data_seeded_version_v36`).
 - **Removing a catalog test or category:** upserting never removes rows, so deleting it from the
   CSVs is not enough for existing installs. Add its id to `RETIRED_TEST_IDS` /
   `RETIRED_CATEGORY_IDS` in `SeedDataManager`: the CSV import then deletes it, or hides it
@@ -157,8 +157,8 @@ what the UI did. `SeedNormsConsistencyTest` asserts the contract.
 
 Expected coverage per test: 2 sexes × 5 age brackets × 3 classifications = **30 rows**.
 
-**Known gap:** 8 adult-only tests (push-up, curl-up, Cooper 12-min, Rockport walk, trunk
-flexion, flexed-arm hang, BESS, back-scratch) still carry
+**Known gap:** 7 adult-only tests (push-up, curl-up, Cooper 12-min, trunk flexion, flexed-arm
+hang, BESS, back-scratch) still carry
 the source standards' decade bands (20–29, 30–39, …) rather than Field's brackets, and have no
 childhood or adolescence rows at all. Those tests return no norm for an athlete under 20.
 Rebracketing them means discarding validated age-grading, so it is a data decision, not a

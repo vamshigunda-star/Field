@@ -83,8 +83,87 @@ class SeedNormsConsistencyTest {
     }
 
     /**
-     * Age ranges still outside [AgeBracket] belong to 8 adult-only tests whose source
-     * standards grade by decade (push-up, curl-up, Cooper, Rockport, ...). Collapsing those into
+     * Each test × sex × age range needs exactly one row per classification. A row filed under the
+     * wrong sex breaks two groups at once: Push-Up women 40–49 were left with only a Superior band,
+     * and out-of-range scores clamp to the nearest band, so every score (0 included) read Superior.
+     *
+     * [KNOWN_DUPLICATE_BAND_SETS] carry two overlapping norm sets under one variant. The lookup
+     * keeps the highest percentile, so they grade generously. Which set to keep is a data decision;
+     * remove an id from the list once its CSV rows are cleaned up.
+     */
+    @Test
+    fun `every age range has exactly one band per classification`() {
+        val want = listOf(Classification.NEEDS_IMPROVEMENT, Classification.HEALTHY, Classification.SUPERIOR).sorted()
+        val offenders = rows()
+            .filter { it.testId !in KNOWN_DUPLICATE_BAND_SETS }
+            .groupBy { Triple(it.testId, it.sex, it.ageMin to it.ageMax) }
+            .filter { (_, group) -> group.map { expected(it.classification) }.sorted() != want }
+            .map { (key, group) -> "${key.first}/${key.second}/${key.third}: ${group.map { it.classification }}" }
+        assertTrue("age ranges without exactly one band per class:\n" + offenders.joinToString("\n"), offenders.isEmpty())
+    }
+
+    /**
+     * The bands must run in the direction `tests.csv` declares. `isHigherBetter` decides which
+     * band an out-of-range score clamps to, and which trial counts as best: Ruler Drop and
+     * Butterfly Stretch had lower-is-better bands under a higher-is-better flag, so a 0.5 cm catch
+     * (the best possible) graded red. BESS once graded 21–30 errors as Superior.
+     */
+    @Test
+    fun `band direction matches the test's isHigherBetter flag`() {
+        val higherBetter = testsHigherBetter()
+        val offenders = mutableListOf<String>()
+        bandFloors().forEach { (key, floors) ->
+            val (testId, sex, ages) = key
+            val hib = higherBetter[testId] ?: return@forEach
+            val (ni, healthy, superior) = floors
+            val ok = if (hib) ni < healthy && healthy < superior else ni > healthy && healthy > superior
+            if (!ok) offenders += "$testId/$sex/$ages higherBetter=$hib floors NI=$ni H=$healthy S=$superior"
+        }
+        assertTrue("bands run against isHigherBetter:\n" + offenders.joinToString("\n"), offenders.isEmpty())
+    }
+
+    /** Lowest score of each band, NI/Healthy/Superior, for groups that have exactly one of each. */
+    private fun bandFloors(): Map<Triple<String, String, Pair<Int, Int>>, Triple<Double, Double, Double>> {
+        val lines = normsCsv().readLines().filter { it.isNotBlank() }
+        val header = lines.first().removePrefix("\uFEFF").split(",").map { it.trim() }
+        fun idx(name: String) = header.indexOf(name)
+        return lines.drop(1).map { it.split(",") }
+            .groupBy { c ->
+                Triple(c[idx("testId")].trim(), c[idx("sex")].trim(),
+                    c[idx("ageMin")].trim().toFloat().toInt() to c[idx("ageMax")].trim().toFloat().toInt())
+            }
+            .mapNotNull { (key, group) ->
+                val floor = group.associate { c ->
+                    expected(c[idx("classification")].trim()) to
+                        minOf(c[idx("minScore")].trim().toDouble(), c[idx("maxScore")].trim().toDouble())
+                }
+                if (group.size != 3 || floor.size != 3) return@mapNotNull null
+                key to Triple(
+                    floor.getValue(Classification.NEEDS_IMPROVEMENT),
+                    floor.getValue(Classification.HEALTHY),
+                    floor.getValue(Classification.SUPERIOR)
+                )
+            }.toMap()
+    }
+
+    private fun testsHigherBetter(): Map<String, Boolean> {
+        val file = sequenceOf(File("app/src/main/assets/tests.csv"), File("src/main/assets/tests.csv"))
+            .firstOrNull { it.exists() } ?: error("tests.csv not found")
+        val lines = file.readLines().filter { it.isNotBlank() }
+        val header = lines.first().removePrefix("\uFEFF").split(",").map { it.trim() }
+        val id = header.indexOf("id")
+        val hib = header.indexOf("isHigherBetter")
+        // Descriptions contain no commas before isHigherBetter (column 5), so a plain split holds.
+        return lines.drop(1).map { it.split(",") }.associate { it[id].trim() to it[hib].trim().equals("TRUE", true) }
+    }
+
+    private companion object {
+        val KNOWN_DUPLICATE_BAND_SETS = setOf("test_shuttle_run", "test_toe_touch")
+    }
+
+    /**
+     * Age ranges still outside [AgeBracket] belong to 7 adult-only tests whose source
+     * standards grade by decade (push-up, curl-up, Cooper, BESS, ...). Collapsing those into
      * the app's brackets would discard validated age-grading, so it is a data decision rather
      * than a code change. This test documents the remaining set instead of asserting on it;
      * turn it into an assertion once those tests are rebracketed.

@@ -16,7 +16,7 @@ test_burpee_test,cat_muscular_endurance,Burpee Test,reps,TRUE,Perform as many bu
 test_cooper_12_min_run,cat_cardio,Cooper 12-Min Run,meters,TRUE,Cover the greatest distance possible in 12 minutes.,MANUAL_ENTRY,NUMERIC,1,1,500,5000,NORM_LOOKUP,,lYCxnq94tQw,FALSE
 test_yo_yo,cat_cardio,Yo-Yo Test,level,TRUE,Run repeated shuttles at increasing speeds with short recovery periods.,MANUAL_ENTRY,MULTI_STAGE,1,1,1,24.08,NORM_LOOKUP,,nkOk_P5VnOA,FALSE
 test_shuttle_run,cat_cardio,Shuttle Run Test,seconds,FALSE,Run repeatedly between markers to assess aerobic fitness.,INDIVIDUAL,CHRONO,1,2,8,45,NORM_LOOKUP,,fZoJVVuqY3U,FALSE
-test_rockport_walk,cat_cardio,Rockport Walk Test,seconds,FALSE,Walk one mile as fast as possible to estimate aerobic fitness.,GROUP_START,CHRONO,8,1,480,1800,NORM_LOOKUP,,_I0mMbjvrw0,FALSE
+test_rockport_walk,cat_cardio,Rockport Walk Test,seconds,FALSE,Walk one mile as fast as possible to estimate aerobic fitness.,GROUP_START,CHRONO,8,1,480,1800,NONE,,_I0mMbjvrw0,FALSE
 test_600m_run,cat_cardio,600m Run,seconds,FALSE,Complete 600 meters in the shortest possible time.,GROUP_START,CHRONO,8,1,70,360,NORM_LOOKUP,,4f8lsqP-Un8,FALSE
 test_1_km_run,cat_cardio,1 km Run,seconds,FALSE,Complete 1 kilometer in the shortest possible time.,GROUP_START,CHRONO,8,1,130,1500,NORM_LOOKUP,,fCtaJ269DQc,FALSE
 test_1.6_mile_run,cat_cardio,1.6 mile Run,seconds,FALSE,Complete 1.5 kilometers in the shortest possible time.,GROUP_START,CHRONO,8,1,200,2500,NORM_LOOKUP,,J6195GNIj0A,FALSE
@@ -48,7 +48,7 @@ test_medicine_ball_throw,cat_power,Medicine Ball Throw,meters,TRUE,Throw a medic
 test_toe_touch,cat_flexibility,Toe Touch Test,cm,TRUE,Reach toward the toes to assess hamstring flexibility.,MANUAL_ENTRY,NUMERIC,1,3,-30,40,NORM_LOOKUP,,bNio60auj5I,FALSE
 test_shoulder_flexibility,cat_flexibility,Shoulder Flexibility Test,cm,TRUE,Assess shoulder range of motion through reaching movements.,MANUAL_ENTRY,NUMERIC,1,3,-30,30,NORM_LOOKUP,,vDIhTlsA9RY,FALSE
 test_back_scratch,cat_flexibility,Back Scratch Test,cm,TRUE,Measure shoulder flexibility by reaching one hand over and one under the back.,MANUAL_ENTRY,NUMERIC,1,3,-30,25,NORM_LOOKUP,,60hR4F4cjic,TRUE
-test_butterfly_stretch,cat_flexibility,Butterfly Stretch Test,cm,TRUE,Measure hip and groin flexibility in the butterfly position.,MANUAL_ENTRY,NUMERIC,1,3,0,50,NORM_LOOKUP,,GS6ju33eeow,FALSE
+test_butterfly_stretch,cat_flexibility,Butterfly Stretch Test,cm,FALSE,Measure hip and groin flexibility in the butterfly position.,MANUAL_ENTRY,NUMERIC,1,3,0,50,NORM_LOOKUP,,GS6ju33eeow,FALSE
 test_groin_flexibility,cat_flexibility,Groin Flexibility Test,cm,TRUE,Assess flexibility of the hip adductors and groin muscles.,MANUAL_ENTRY,NUMERIC,1,3,0,60,NORM_LOOKUP,,qeq1M2whRY0,FALSE
 test_knee_to_wall,cat_flexibility,Knee-to-Wall Test,cm,TRUE,Measure ankle dorsiflexion by moving the knee toward a wall.,MANUAL_ENTRY,NUMERIC,1,3,0,25,NORM_LOOKUP,,u3NbKOXl75k,TRUE
 test_trunk_flexion,cat_flexibility,Trunk Flexion Test,cm,TRUE,Bend forward to assess lower-back and hamstring flexibility.,MANUAL_ENTRY,NUMERIC,1,3,-20,45,NORM_LOOKUP,,UZLjkCwgo8g,FALSE
@@ -69,7 +69,7 @@ test_alternate_hand_wall_toss,cat_coordination,Alternate Hand Wall Toss,catches,
 test_dribbling,cat_coordination,Dribbling Test,seconds,FALSE,Dribble a ball through a course while maintaining control.,INDIVIDUAL,CHRONO,1,2,5,35,NORM_LOOKUP,,Yp4r1hcV-5Q,FALSE
 test_ball_catch,cat_coordination,Ball Catch Test,catches,TRUE,Catch repeated ball throws to assess hand-eye coordination.,MANUAL_ENTRY,INCREMENTAL,1,2,0,30,NORM_LOOKUP,,eyL_TCN1rQA,FALSE
 test_light_response,cat_reaction_time,Light Response Test,ms,FALSE,Respond to a visual light stimulus as quickly as possible.,MANUAL_ENTRY,NUMERIC,1,5,120,800,NORM_LOOKUP,,cyy4lqRERJM,FALSE
-test_ruler_drop,cat_reaction_time,Ruler Drop Test,cm,TRUE,Catch a falling ruler to measure reaction time.,MANUAL_ENTRY,NUMERIC,1,3,1,30,NORM_LOOKUP,,x0JU5p8WBZQ,FALSE
+test_ruler_drop,cat_reaction_time,Ruler Drop Test,cm,FALSE,Catch a falling ruler to measure reaction time.,MANUAL_ENTRY,NUMERIC,1,3,1,30,NORM_LOOKUP,,x0JU5p8WBZQ,FALSE
 test_color_cone_reaction,cat_reaction_time,Color Cone Reaction Test,seconds,FALSE,React to a color signal and move to the corresponding cone.,INDIVIDUAL,CHRONO,1,3,1.2,8,NORM_LOOKUP,,d2SZGJhWLZE,FALSE
 test_clap_reaction,cat_reaction_time,Clap Reaction Test,seconds,FALSE,Respond to a clap signal as quickly as possible.,INDIVIDUAL,CHRONO,1,3,0.8,6,NORM_LOOKUP,,dkkP-BMJ6Jo,FALSE
 test_sound_signal_sprint,cat_reaction_time,Sound Signal Sprint,seconds,FALSE,Sprint immediately upon hearing a sound cue.,INDIVIDUAL,CHRONO,1,3,1.5,6,NORM_LOOKUP,,gk4oyR2TrxU,FALSE

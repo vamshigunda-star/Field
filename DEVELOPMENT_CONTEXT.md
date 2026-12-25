@@ -8,7 +8,7 @@ time. One coach per device; no server, no login password.
 rules protect. When the two disagree, the code is right and both docs need fixing.
 
 Last fully verified against the code: **2026-10-14**. Updated for left/right tests on
-**2026-12-24** (Room v18, catalog `v35`).
+**2026-12-24** (Room v18, catalog `v36`).
 
 ---
 
@@ -232,7 +232,7 @@ The catalog source of truth is the CSVs in `app/src/main/assets/`: `test_categor
    underweight BMI as Superior, and its norms covered adults only.
 
 **Whenever a CSV changes:** bump `CATALOG_VERSION` in both `SeedDataManager` and the script, and
-`KEY_SEEDED_VERSION` (currently `v35` / `data_seeded_version_v35`). **Whenever the schema changes:**
+`KEY_SEEDED_VERSION` (currently `v36` / `data_seeded_version_v36`). **Whenever the schema changes:**
 build once to export the JSON, copy its `identityHash` into `ROOM_IDENTITY_HASH` in the script, and
 regenerate — Room refuses an asset whose hash disagrees.
 

@@ -269,12 +269,13 @@ class TestCatalogCapturePathTest {
      *    30: two complete band sets, both labelled variant "Default", on different scales. Toe
      *    touch MALE 5-12 reads Superior as both 8.1-40 and 30-50, so a 20 is Superior under one
      *    set and Healthy under the other. They look like two measurement conventions merged.
-     *  - `test_push_up` overlaps within a single set: MALE 30-39 grades 17-29 Healthy and 27-100
-     *    Superior, so 27 and 28 are both. It also carries two Superior rows for that bracket.
+     *
+     * `test_push_up` was on this list until catalog v36: six of its rows were filed under the
+     * wrong sex, which is where its overlapping MALE 30-39 Superior row came from.
      */
     @Test
     fun `no test has conflicting norm bands for the same sex and age bracket`() {
-        val knownOffenders = setOf("test_shuttle_run", "test_toe_touch", "test_push_up")
+        val knownOffenders = setOf("test_shuttle_run", "test_toe_touch")
 
         fun num(v: String) = v.toDoubleOrNull() ?: 0.0
         val offenders = TestCatalogCsv.rawRows("norms.csv")

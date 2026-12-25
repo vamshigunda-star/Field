@@ -10,16 +10,16 @@ test_push_up,Default,MALE,30,39,17,29,60,Healthy Fitness Zone
 test_push_up,Default,MALE,30,39,30,100,90,Superior
 test_push_up,Default,FEMALE,30,39,0,12,20,Needs Improvement
 test_push_up,Default,FEMALE,30,39,13,26,60,Healthy Fitness Zone
-test_push_up,Default,MALE,30,39,27,100,90,Superior
+test_push_up,Default,FEMALE,30,39,27,100,90,Superior
 test_push_up,Default,MALE,40,49,0,12,20,Needs Improvement
 test_push_up,Default,MALE,40,49,13,24,60,Healthy Fitness Zone
-test_push_up,Default,FEMALE,40,49,25,100,90,Superior
-test_push_up,Default,MALE,40,49,0,10,20,Needs Improvement
-test_push_up,Default,MALE,40,49,11,23,60,Healthy Fitness Zone
-test_push_up,Default,MALE,40,49,24,100,90,Superior
-test_push_up,Default,FEMALE,50,59,0,9,20,Needs Improvement
-test_push_up,Default,FEMALE,50,59,10,20,60,Healthy Fitness Zone
-test_push_up,Default,FEMALE,50,59,21,100,90,Superior
+test_push_up,Default,MALE,40,49,25,100,90,Superior
+test_push_up,Default,FEMALE,40,49,0,10,20,Needs Improvement
+test_push_up,Default,FEMALE,40,49,11,23,60,Healthy Fitness Zone
+test_push_up,Default,FEMALE,40,49,24,100,90,Superior
+test_push_up,Default,MALE,50,59,0,9,20,Needs Improvement
+test_push_up,Default,MALE,50,59,10,20,60,Healthy Fitness Zone
+test_push_up,Default,MALE,50,59,21,100,90,Superior
 test_push_up,Default,FEMALE,50,59,0,6,20,Needs Improvement
 test_push_up,Default,FEMALE,50,59,7,20,60,Healthy Fitness Zone
 test_push_up,Default,FEMALE,50,59,21,100,90,Superior
@@ -149,57 +149,48 @@ test_cooper_12_min_run,Default,MALE,60,69,2200,5000,90,Superior
 test_cooper_12_min_run,Default,FEMALE,60,69,0,1199,20,Needs Improvement
 test_cooper_12_min_run,Default,FEMALE,60,69,1200,1899,60,Healthy Fitness Zone
 test_cooper_12_min_run,Default,FEMALE,60,69,1900,5000,90,Superior
-test_rockport_walk,Default,MALE,20,29,0,41.6,20,Needs Improvement
-test_rockport_walk,Default,MALE,20,29,41.7,55.2,60,Healthy Fitness Zone
-test_rockport_walk,Default,MALE,20,29,55.3,80,90,Superior
-test_rockport_walk,Default,FEMALE,20,29,0,35.9,20,Needs Improvement
-test_rockport_walk,Default,FEMALE,20,29,36,49.1,60,Healthy Fitness Zone
-test_rockport_walk,Default,FEMALE,20,29,49.2,80,90,Superior
-test_rockport_walk,Default,MALE,30,39,0,40.2,20,Needs Improvement
-test_rockport_walk,Default,MALE,30,39,40.3,52.4,60,Healthy Fitness Zone
-test_rockport_walk,Default,MALE,30,39,52.5,80,90,Superior
-test_rockport_walk,Default,FEMALE,30,39,0,34.7,20,Needs Improvement
-test_rockport_walk,Default,FEMALE,30,39,34.8,46.8,60,Healthy Fitness Zone
-test_rockport_walk,Default,FEMALE,30,39,46.9,80,90,Superior
-test_rockport_walk,Default,MALE,40,49,0,37.8,20,Needs Improvement
-test_rockport_walk,Default,MALE,40,49,37.9,50.9,60,Healthy Fitness Zone
-test_rockport_walk,Default,MALE,40,49,51,80,90,Superior
-test_rockport_walk,Default,FEMALE,40,49,0,33,20,Needs Improvement
-test_rockport_walk,Default,FEMALE,40,49,33.1,45,60,Healthy Fitness Zone
-test_rockport_walk,Default,FEMALE,40,49,45.1,80,90,Superior
-test_rockport_walk,Default,MALE,50,59,0,35.7,20,Needs Improvement
-test_rockport_walk,Default,MALE,50,59,35.8,48.1,60,Healthy Fitness Zone
-test_rockport_walk,Default,MALE,50,59,48.2,80,90,Superior
-test_rockport_walk,Default,FEMALE,50,59,0,31.5,20,Needs Improvement
-test_rockport_walk,Default,FEMALE,50,59,31.6,42.4,60,Healthy Fitness Zone
-test_rockport_walk,Default,FEMALE,50,59,42.5,80,90,Superior
-test_rockport_walk,Default,MALE,60,69,0,33.7,20,Needs Improvement
-test_rockport_walk,Default,MALE,60,69,33.8,45.3,60,Healthy Fitness Zone
-test_rockport_walk,Default,MALE,60,69,45.4,80,90,Superior
-test_rockport_walk,Default,FEMALE,60,69,0,30.2,20,Needs Improvement
-test_rockport_walk,Default,FEMALE,60,69,30.3,39.6,60,Healthy Fitness Zone
-test_rockport_walk,Default,FEMALE,60,69,39.7,80,90,Superior
-test_bess,Default,FEMALE,20,29,0,12,20,Needs Improvement
-test_bess,Default,FEMALE,20,29,13,20,60,Healthy Fitness Zone
-test_bess,Default,FEMALE,20,29,21,30,90,Superior
-test_bess,Default,FEMALE,30,39,0,10,20,Needs Improvement
-test_bess,Default,FEMALE,30,39,11,18,60,Healthy Fitness Zone
-test_bess,Default,FEMALE,30,39,19,30,90,Superior
-test_bess,Default,FEMALE,40,49,0,9,20,Needs Improvement
-test_bess,Default,FEMALE,40,49,10,18,60,Healthy Fitness Zone
-test_bess,Default,FEMALE,40,49,19,30,90,Superior
-test_bess,Default,FEMALE,50,54,0,11,20,Needs Improvement
-test_bess,Default,FEMALE,50,54,12,21,60,Healthy Fitness Zone
-test_bess,Default,FEMALE,50,54,22,30,90,Superior
-test_bess,Default,FEMALE,55,59,0,10,20,Needs Improvement
-test_bess,Default,FEMALE,55,59,11,22,60,Healthy Fitness Zone
-test_bess,Default,FEMALE,55,59,23,30,90,Superior
-test_bess,Default,FEMALE,60,64,0,12,20,Needs Improvement
-test_bess,Default,FEMALE,60,64,13,23,60,Healthy Fitness Zone
-test_bess,Default,FEMALE,60,64,24,30,90,Superior
-test_bess,Default,FEMALE,65,69,0,14,20,Needs Improvement
-test_bess,Default,FEMALE,65,69,15,25,60,Healthy Fitness Zone
-test_bess,Default,FEMALE,65,69,26,30,90,Superior
+test_bess,Default,MALE,20,29,15,60,20,Needs Improvement
+test_bess,Default,MALE,20,29,7,14,60,Healthy Fitness Zone
+test_bess,Default,MALE,20,29,0,6,90,Superior
+test_bess,Default,FEMALE,20,29,15,60,20,Needs Improvement
+test_bess,Default,FEMALE,20,29,8,14,60,Healthy Fitness Zone
+test_bess,Default,FEMALE,20,29,0,7,90,Superior
+test_bess,Default,MALE,30,39,16,60,20,Needs Improvement
+test_bess,Default,MALE,30,39,7,15,60,Healthy Fitness Zone
+test_bess,Default,MALE,30,39,0,6,90,Superior
+test_bess,Default,FEMALE,30,39,16,60,20,Needs Improvement
+test_bess,Default,FEMALE,30,39,7,15,60,Healthy Fitness Zone
+test_bess,Default,FEMALE,30,39,0,6,90,Superior
+test_bess,Default,MALE,40,49,17,60,20,Needs Improvement
+test_bess,Default,MALE,40,49,8,16,60,Healthy Fitness Zone
+test_bess,Default,MALE,40,49,0,7,90,Superior
+test_bess,Default,FEMALE,40,49,16,60,20,Needs Improvement
+test_bess,Default,FEMALE,40,49,8,15,60,Healthy Fitness Zone
+test_bess,Default,FEMALE,40,49,0,7,90,Superior
+test_bess,Default,MALE,50,54,18,60,20,Needs Improvement
+test_bess,Default,MALE,50,54,8,17,60,Healthy Fitness Zone
+test_bess,Default,MALE,50,54,0,7,90,Superior
+test_bess,Default,FEMALE,50,54,21,60,20,Needs Improvement
+test_bess,Default,FEMALE,50,54,10,20,60,Healthy Fitness Zone
+test_bess,Default,FEMALE,50,54,0,9,90,Superior
+test_bess,Default,MALE,55,59,21,60,20,Needs Improvement
+test_bess,Default,MALE,55,59,11,20,60,Healthy Fitness Zone
+test_bess,Default,MALE,55,59,0,10,90,Superior
+test_bess,Default,FEMALE,55,59,22,60,20,Needs Improvement
+test_bess,Default,FEMALE,55,59,11,21,60,Healthy Fitness Zone
+test_bess,Default,FEMALE,55,59,0,10,90,Superior
+test_bess,Default,MALE,60,64,22,60,20,Needs Improvement
+test_bess,Default,MALE,60,64,12,21,60,Healthy Fitness Zone
+test_bess,Default,MALE,60,64,0,11,90,Superior
+test_bess,Default,FEMALE,60,64,23,60,20,Needs Improvement
+test_bess,Default,FEMALE,60,64,13,22,60,Healthy Fitness Zone
+test_bess,Default,FEMALE,60,64,0,12,90,Superior
+test_bess,Default,MALE,65,69,24,60,20,Needs Improvement
+test_bess,Default,MALE,65,69,15,23,60,Healthy Fitness Zone
+test_bess,Default,MALE,65,69,0,14,90,Superior
+test_bess,Default,FEMALE,65,69,25,60,20,Needs Improvement
+test_bess,Default,FEMALE,65,69,15,24,60,Healthy Fitness Zone
+test_bess,Default,FEMALE,65,69,0,14,90,Superior
 test_back_scratch,Default,MALE,20,29,-30,-9,20,Needs Improvement
 test_back_scratch,Default,MALE,20,29,-8,5,60,Healthy Fitness Zone
 test_back_scratch,Default,MALE,20,29,6,15,90,Superior
