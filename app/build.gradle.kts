@@ -39,8 +39,8 @@ android {
         // NoSuchAlgorithmException and the app is unusable without an account.
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.0.8"
+        versionCode = 11
+        versionName = "1.0.9"
 
         testInstrumentationRunner = "com.vamshi.field.HiltTestRunner"
     }
