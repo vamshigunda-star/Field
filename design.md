@@ -28,7 +28,8 @@ This document serves as the single source of truth for the UI/UX design and fron
 
 | Screen Name | Route / Path | Purpose | Key Components | Entry/Exit Points |
 |---|---|---|---|---|
-| **Dashboard** | `dashboard` | Home hub and statistics | `AppTopBar` | Entry: App Launch / Exit: To any module |
+| **Dashboard** | `dashboard` | Home hub: Testing, Insights, Quick Actions (see §15) | `HomeHeader`, `LazyVerticalGrid` | Entry: App Launch / Exit: To any module |
+| **EventHistory** | `event_history` | Every testing event, newest first, by month | `AppTopBar`, `LazyColumn` | Entry: Home → Quick Actions → History / Exit: SessionReport, AthleteDashboard, CreateEvent |
 | **Roster** | `roster` | Group and athlete management | `ListDetailPaneScaffold` | Entry: BottomNav |
 | **Athletes** | `athletes` | Read-only global athlete list | `LazyColumn` | Entry: BottomNav |
 | **TestLibrary** | `test_library` | Categorized list of all fitness tests | `ListDetailPaneScaffold` | Entry: Dashboard |
@@ -129,11 +130,11 @@ To change the app's colors, modify the Hex values here and rebuild the app.
 | Name | Hex |
 |---|---|
 | ElectricBlue | #0052FF |
-| DynamicOrange | #FFFF5E00 |
+| DynamicOrange | #FFCC4B00 |
 | AquaCyan | #00D1FF |
 | NavyVariant | #1B263B |
 | SportBlue | #0052FF |
-| SportOrange | #FFFF5E00 |
+| SportOrange | #FFCC4B00 |
 | SportOrangeContainer | #FFF4EC |
 | PeachIconBg | #F6D0C0 |
 | BlueIconBg | #C7D7FF |
@@ -188,3 +189,29 @@ When modifying the UI, the following strict rules apply based on this document:
 - **Testing UI Context**: `ui/testing/TestingGridScreen.kt`, `ui/testing/TestingGridComponents.kt`
 - **Testing Logic**: `ui/testing/TestingGridViewModel.kt`
 - **Global Context**: `DEVELOPMENT_CONTEXT.md`
+- **Home**: `ui/dashboard/DashboardScreen.kt`, `ui/dashboard/components/HomeHeader.kt`, `ui/dashboard/DashboardViewModel.kt`, `domain/usecase/reports/ObserveHomeInsightsUseCase.kt`
+- **History**: `ui/history/EventHistoryScreen.kt`, `ui/history/EventHistoryViewModel.kt`, `domain/usecase/reports/ObserveEventHistoryUseCase.kt`
+
+## 15. Home Screen (from ui-lab, 2026-12-25)
+
+Home keeps the 1.0.8 visual language (white surfaces, 1 dp outline at 12 % alpha, 22–24 dp corners, round tinted icon wells in `BlueIconBg` / `PeachIconBg`, `pressInteraction` press feedback) and groups the features by what the coach is doing. Top to bottom:
+
+1. **Header** (`components/HomeHeader.kt`): the ui-lab mockup's illustrated banner with **live text**. The art is `res/drawable-nodpi/home_header_art.webp` (2000×1000): a blue → brand-orange gradient with swirls, line figures of real Field tests (sprint, vertical jump, coach with stopwatch, cone-and-ladder drill) and track lanes, with the mockup's text, logo and gear painted out. Over it, in Compose: the logo and "**Field** — Testing" top-left, a white Settings disc top-right (48 dp target, announced "Settings"), and bottom-left the date ("FRIDAY, 25 DEC"), "Good morning / afternoon / evening, <coach's first name>" (falls back to "Coach"; up to two lines; a heading for TalkBack) and "5 Athletes • 12 Events" via `countOf`. All sizes are fractions of the banner width measured off the mockup; the text block keeps to the left 70 % so it never runs into the figures. The banner is at least 2:1, grows taller (art cropped from the right) when text needs more room, is clipped at 10 % corner radius to hide the art's white corners, and is capped at 720 dp and centred on tablets. There is no separate top bar.
+2. **"New to Field? Start here"** link to How to use. Hidden once there is at least one athlete and one event. The dismissable Getting Started checklist follows it, unchanged.
+3. **Testing**: three ways to test, deliberately unequal.
+   - **Group Testing**: the most prominent card, drawn like a sticker. It has a flat `SportOrange` face, a darker rim and a thick bottom lip. Oval running-track lanes with lane dots come in from the top-right, behind an illustrated cream stopwatch and whistle with dark outlines, a small runner and yellow sparkles. Then the title, "Launch a live testing session", and a full-width white **Start Session →** pill with its own lip.
+   - **Individual Test** and **Quick Test**: two equal white cards side by side, each with a rounded-square icon tile (blue / peach), an arrow, a bold title and one line. They share the sticker rim and lip, tinted with their accent (blue / orange).
+4. **Insights**: two illustrated cards side by side, 212 dp tall, both from real data (`ObserveHomeInsightsUseCase`), never sample data. Both use the sticker treatment in their own accent (peach under the Leaderboard, blue under the Radar).
+   - **Leaderboard** (warm: `SportOrangeContainer` card, trophy, confetti streamers): a podium in the order 2nd · 1st · 3rd, with initials avatars (orange / blue / cyan), first names and numbered steps, and the test name underneath. Data: the top three of the most recent group session that has results, on the event's first test, group members only, results reduced through `toReadings` and ranked in the test's better direction. Tap: that event's full leaderboard.
+   - **Athlete Radar** (cool: light-blue card): one real athlete's radar, never a squad average, with the athlete's first name in a pill. The athlete is the one most recently graded (latest session date, then entry time, results with a percentile only). The spokes come from `GetAthleteRadarDataUseCase`, so the card always matches that athlete's own dashboard. Short spoke labels ("Cardio", "Strength", "Musc. Endur.", …; custom categories keep a short name or their first word). Untested spokes keep a faded label but get no vertex; below three tested spokes only the dots are drawn. Tap: the athlete's dashboard.
+   - While loading, both cards are empty. With no data, each card says when it will fill ("The top three appear after your first group session" / "An athlete's profile appears after their first graded test").
+   - Confetti, podium and avatar colours are brand colours (orange, blue, cyan). Performance zone colours (green / yellow / red) are never used decoratively here.
+5. **Quick Actions**: the 1.0.8 round-icon tiles in a 2 × 2 grid: Roster, Tests Library, Recommendations, **History**. Reports is not repeated (it is a bottom-nav tab). The Leaderboard tile and its event-picker sheet are gone: the Insights podium opens the leaderboard.
+
+**History** (`event_history`): every testing event, newest first, grouped by month. Each event is a white 1.0.8 card with a round icon well (blue group icon for a group session, peach person icon for an individual or quick test), the name, and "Thu 24 Dec • group" or "Individual • athlete". An unfinished group session adds "x of y logged" and an "In progress" chip. A group event opens its session report; an individual one opens that athlete's dashboard for that session. Empty state: "No events yet" with **Start a session**.
+
+**Brand orange (2026-12-25):** `SportOrange` and `DynamicOrange` (the theme's `secondary`) are both `#CC4B00` everywhere in the app; they were `#FF5E00`. The deeper tone carries white text at about 4.6:1 (the old one about 3:1), so orange buttons and badges with white labels pass AA. Trade-off: orange as text or an icon on the dark background drops from about 5.7:1 to about 3.8:1 — fine for icons and large text, not for small orange body text in dark theme.
+
+**Sticker treatment:** the Group Testing hero, the Individual / Quick test cards and both Insights cards share one look: a darker rim (the card's accent mixed 45 % into its fill) and a 5–6 dp bottom lip in the same tone. The Quick Actions tiles keep the plain 1.0.8 card.
+
+**Roster athlete card (2026-12-25):** the initials tile is always blue, including for athletes with a medical alert or restriction. The red warning icon beside the name is the single medical flag on the card.

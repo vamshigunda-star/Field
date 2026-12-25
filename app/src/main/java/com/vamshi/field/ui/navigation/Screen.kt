@@ -90,6 +90,8 @@ sealed class Screen(val route: String) {
     /** Pre-auth Google Drive restore, reachable from Onboarding. */
     data object RestoreBackup : Screen("restore_backup")
     data object Settings : Screen("settings")
+    /** Every testing event, newest first. Opened from Home → Quick Actions → History. */
+    data object EventHistory : Screen("event_history")
     /** Static "How to use Field" help page. Opened from Home and Settings; never forced. */
     data object HowToUse : Screen("how_to_use")
 }

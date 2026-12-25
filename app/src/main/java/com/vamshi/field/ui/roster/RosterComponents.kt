@@ -276,20 +276,16 @@ fun ModernAthleteCard(
             Surface(
                 modifier = Modifier.size(40.dp),
                 shape = RoundedCornerShape(10.dp),
-                color = if (isRestricted) {
-                    MaterialTheme.colorScheme.errorContainer
-                } else if (isDark) {
-                    ElectricBlue.copy(alpha = 0.20f)
-                } else {
-                    ElectricBlue.copy(alpha = 0.12f)
-                }
+                // Always blue: the warning icon beside the name carries the medical alert, so the
+                // tile doesn't need to repeat it in the error colour.
+                color = ElectricBlue.copy(alpha = if (isDark) 0.20f else 0.12f)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         initials, 
                         fontWeight = FontWeight.Bold, 
                         fontSize = 14.sp,
-                        color = if (isRestricted) MaterialTheme.colorScheme.error else ElectricBlue
+                        color = ElectricBlue
                     )
                 }
             }

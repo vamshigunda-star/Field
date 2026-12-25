@@ -37,6 +37,7 @@ import com.vamshi.field.ui.auth.onboarding.OnboardingScreen
 import com.vamshi.field.ui.auth.restore.RestoreBackupScreen
 import com.vamshi.field.ui.customtest.CustomTestScreen
 import com.vamshi.field.ui.dashboard.DashboardScreen
+import com.vamshi.field.ui.history.EventHistoryScreen
 import com.vamshi.field.ui.groupoverview.GroupOverviewScreen
 import com.vamshi.field.ui.help.HowToUseScreen
 import com.vamshi.field.ui.leaderboard.LeaderboardScreen
@@ -172,9 +173,25 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
                 onNavigateToLeaderboard = { eventId, groupId, mode ->
                     navController.navigate(Screen.Leaderboard.createRoute(eventId, groupId, mode))
                 },
-                onNavigateToReports = { navController.navigateToTab(Screen.Report.route) },
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
-                onNavigateToHowToUse = { navController.navigate(Screen.HowToUse.route) }
+                onNavigateToHowToUse = { navController.navigate(Screen.HowToUse.route) },
+                onNavigateToHistory = { navController.navigate(Screen.EventHistory.route) },
+                onNavigateToAthlete = { athleteId ->
+                    navController.navigate(Screen.AthleteDashboard.createRoute(athleteId))
+                }
+            )
+        }
+
+        composable(Screen.EventHistory.route) {
+            EventHistoryScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenGroupEvent = { groupId, eventId ->
+                    navController.navigate(Screen.SessionReport.createRoute(groupId, eventId))
+                },
+                onOpenSoloEvent = { athleteId, eventId ->
+                    navController.navigate(Screen.AthleteDashboard.createRoute(athleteId, eventId))
+                },
+                onStartSession = { navController.navigate(Screen.CreateEvent.createRoute()) }
             )
         }
 

@@ -1,8 +1,9 @@
 package com.vamshi.field.ui.dashboard
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -11,48 +12,65 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Recommend
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.vamshi.field.R
+import com.vamshi.field.domain.model.reports.ordinal
+import com.vamshi.field.domain.model.standards.RadarAxis
 import com.vamshi.field.domain.model.testing.TestingEvent
-import com.vamshi.field.ui.theme.*
-import com.vamshi.field.ui.theme.PeachIconBg
-import com.vamshi.field.ui.theme.BlueIconBg
-import java.text.SimpleDateFormat
-import java.util.Calendar
+import com.vamshi.field.domain.usecase.reports.AthleteRadarPreview
+import com.vamshi.field.domain.usecase.reports.HomeInsights
+import com.vamshi.field.domain.usecase.reports.LeaderboardPreview
+import com.vamshi.field.domain.usecase.reports.LeaderboardPreviewEntry
+import com.vamshi.field.domain.usecase.testing.RadarAxisScore
+import com.vamshi.field.ui.dashboard.components.HomeHeader
 import com.vamshi.field.ui.dashboard.components.GettingStartedCard
-import java.util.Date
-import java.util.Locale
+import com.vamshi.field.ui.theme.*
+import com.vamshi.field.ui.util.countOf
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
 
 
 @Composable
@@ -65,9 +83,10 @@ fun DashboardScreen(
     onNavigateToQuickTest: () -> Unit,
     onNavigateToIndividualTest: () -> Unit,
     onNavigateToLeaderboard: (eventId: String, groupId: String, mode: String) -> Unit,
-    onNavigateToReports: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToHowToUse: () -> Unit,
+    onNavigateToHistory: () -> Unit = {},
+    onNavigateToAthlete: (athleteId: String) -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -85,19 +104,24 @@ fun DashboardScreen(
                 DashboardAction.OnRosterClick -> onNavigateToRoster()
                 DashboardAction.OnTestLibraryClick -> onNavigateToTestLibrary()
                 DashboardAction.OnRecommendationsClick -> onNavigateToRecommendations()
-                is DashboardAction.OnPickLeaderboardEvent -> {
-                    viewModel.onAction(DashboardAction.OnDismissLeaderboardPicker)
+                is DashboardAction.OnPickLeaderboardEvent ->
                     onNavigateToLeaderboard(it.eventId, it.groupId, "event")
-                }
-                DashboardAction.OnAnalyticsClick -> onNavigateToReports()
                 DashboardAction.OnSettingsClick -> onNavigateToSettings()
                 DashboardAction.OnHowToUseClick -> onNavigateToHowToUse()
+                DashboardAction.OnHistoryClick -> onNavigateToHistory()
+                is DashboardAction.OnOpenAthleteClick -> onNavigateToAthlete(it.athleteId)
                 else -> viewModel.onAction(it)
             }
         }
     )
 }
 
+/**
+ * Home, grouped by what the coach is doing (design.md §15.9):
+ *  - **Testing**: a large, lively group-session card, then Individual and Quick test side by side.
+ *  - **Insights**: a podium of the latest group session's top three, and one athlete's radar.
+ *  - **Quick Actions**: Roster, Tests Library, Recommendations, History.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardContent(
@@ -107,13 +131,11 @@ fun DashboardContent(
     onNavigateToTestLibrary: () -> Unit = {},
     onAction: (DashboardAction) -> Unit
 ) {
+    // The guide link is for coaches still setting up; it steps aside once there's a roster and a session.
+    val showHowToUse = uiState.isLoading || uiState.activeAthletes == 0 || uiState.scheduledTestCount == 0
+
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
-            topBar = {
-                DashboardHeader(
-                    onSettingsClick = { onAction(DashboardAction.OnSettingsClick) }
-                )
-            },
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0)
         ) { paddingValues ->
@@ -121,31 +143,30 @@ fun DashboardContent(
                 columns = GridCells.Adaptive(minSize = 150.dp),
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 16.dp,
-                    bottom = 16.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                    .padding(paddingValues)
+                    .statusBarsPadding(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    ContextHeaderCard(
+                // The Field header and the greeting, in one illustrated banner (design.md §15).
+                item(span = { GridItemSpan(maxLineSpan) }, key = "greeting") {
+                    HomeHeader(
+                        coachFirstName = uiState.coachFirstName,
                         athleteCount = uiState.activeAthletes,
                         eventCount = uiState.scheduledTestCount,
-                        coachFirstName = uiState.coachFirstName,
-                        coachLastName = uiState.coachLastName
+                        onSettingsClick = { onAction(DashboardAction.OnSettingsClick) }
                     )
                 }
 
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    HowToUseEntry(onClick = { onAction(DashboardAction.OnHowToUseClick) })
+                if (showHowToUse) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "how_to_use") {
+                        HowToUseEntry(onClick = { onAction(DashboardAction.OnHowToUseClick) })
+                    }
                 }
 
                 if (!uiState.isGettingStartedDismissed) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "getting_started") {
                         GettingStartedCard(
                             activeAthletes = uiState.activeAthletes,
                             scheduledTestCount = uiState.scheduledTestCount,
@@ -157,35 +178,61 @@ fun DashboardContent(
                     }
                 }
 
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    HeroCard(
+                // ── Testing ────────────────────────────────────────────────────────────
+                item(span = { GridItemSpan(maxLineSpan) }, key = "testing_header") {
+                    SectionHeader("Testing")
+                }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "group_hero") {
+                    GroupTestingHeroCard(
                         onClick = { onAction(DashboardAction.OnCreateEventClick) }
                     )
                 }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "solo_tests") {
+                    Row(
+                        modifier = Modifier.height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        TestModeCard(
+                            title = "Individual Test",
+                            subtitle = "One athlete, with norms",
+                            icon = Icons.Default.Person,
+                            tint = SportBlue,
+                            tileColor = BlueIconBg,
+                            onClick = { onAction(DashboardAction.OnIndividualTestClick) },
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                        TestModeCard(
+                            title = "Quick Test",
+                            subtitle = "No roster needed",
+                            icon = Icons.Default.Bolt,
+                            tint = SportOrange,
+                            tileColor = PeachIconBg,
+                            onClick = { onAction(DashboardAction.OnQuickTestClick) },
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                    }
+                }
 
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    PrimaryActionCard(
-                        title = "Individual Test",
-                        subtitle = "Test a registered athlete for analytics",
-                        icon = Icons.Default.Person,
-                        accentColor = SportBlue,
-                        accentContainerColor = BlueIconBg,
-                        buttonLabel = "Start",
-                        buttonIcon = Icons.Default.PlayArrow,
-                        onClick = { onAction(DashboardAction.OnIndividualTestClick) }
+                // ── Insights ───────────────────────────────────────────────────────────
+                item(span = { GridItemSpan(maxLineSpan) }, key = "insights_header") {
+                    SectionHeader("Insights", modifier = Modifier.padding(top = 8.dp))
+                }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "insights") {
+                    InsightsRow(
+                        insights = uiState.insights,
+                        isLoading = uiState.isInsightsLoading,
+                        onLeaderboardClick = { board ->
+                            onAction(DashboardAction.OnPickLeaderboardEvent(board.eventId, board.groupId))
+                        },
+                        onAthleteClick = { athleteId -> onAction(DashboardAction.OnOpenAthleteClick(athleteId)) }
                     )
                 }
 
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        "Quick Actions",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
+                // ── Quick Actions ──────────────────────────────────────────────────────
+                item(span = { GridItemSpan(maxLineSpan) }, key = "quick_header") {
+                    SectionHeader("Quick Actions", modifier = Modifier.padding(top = 8.dp))
                 }
-
-                item {
+                item(key = "qa_roster") {
                     QuickActionCard(
                         icon = Icons.Default.Group,
                         label = "Roster",
@@ -194,280 +241,47 @@ fun DashboardContent(
                         onClick = { onAction(DashboardAction.OnRosterClick) }
                     )
                 }
-                item {
+                item(key = "qa_tests") {
                     QuickActionCard(
                         icon = Icons.AutoMirrored.Filled.LibraryBooks,
                         label = "Tests Library",
-                        tint = MaterialTheme.colorScheme.primary,
-                        iconBg = BlueIconBg,
+                        tint = SportOrange,
+                        iconBg = PeachIconBg,
                         onClick = { onAction(DashboardAction.OnTestLibraryClick) }
                     )
                 }
-                item {
-                    QuickActionCard(
-                        icon = Icons.AutoMirrored.Filled.TrendingUp,
-                        label = "Reports",
-                        tint = SportOrange,
-                        iconBg = PeachIconBg,
-                        onClick = { onAction(DashboardAction.OnAnalyticsClick) }
-                    )
-                }
-                item {
-                    QuickActionCard(
-                        icon = Icons.Default.EmojiEvents,
-                        label = "Leaderboard",
-                        tint = SportOrange,
-                        iconBg = PeachIconBg,
-                        onClick = { onAction(DashboardAction.OnLeaderboardClick) }
-                    )
-                }
-                item {
+                item(key = "qa_recommendations") {
                     QuickActionCard(
                         icon = Icons.Default.Recommend,
                         label = "Recommendations",
-                        tint = SportBlue,
-                        iconBg = BlueIconBg,
+                        tint = SportOrange,
+                        iconBg = PeachIconBg,
                         onClick = { onAction(DashboardAction.OnRecommendationsClick) }
                     )
                 }
-                item {
+                item(key = "qa_history") {
                     QuickActionCard(
-                        icon = Icons.Default.Bolt,
-                        label = "Quick Test",
-                        tint = SportOrange,
-                        iconBg = PeachIconBg,
-                        onClick = { onAction(DashboardAction.OnQuickTestClick) }
+                        icon = Icons.Default.History,
+                        label = "History",
+                        tint = SportBlue,
+                        iconBg = BlueIconBg,
+                        onClick = { onAction(DashboardAction.OnHistoryClick) }
                     )
                 }
             }
         }
     }
-
-    if (uiState.showLeaderboardPicker) {
-        LeaderboardEventPickerSheet(
-            events = uiState.availableEvents.filter { it.groupId != null },
-            onPick = { event -> onAction(DashboardAction.OnPickLeaderboardEvent(event.id, event.groupId!!)) },
-            onDismiss = { onAction(DashboardAction.OnDismissLeaderboardPicker) }
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LeaderboardEventPickerSheet(
-    events: List<TestingEvent>,
-    onPick: (TestingEvent) -> Unit,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
-        ) {
-            Text(
-                "Choose an event",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(vertical = 12.dp)
-            )
-            if (events.isEmpty()) {
-                Text(
-                    "No events yet — create one to see a leaderboard.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 24.dp)
-                )
-            } else {
-                events.forEach { event ->
-                    Surface(
-                        onClick = { onPick(event) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.EmojiEvents,
-                                contentDescription = null,
-                                tint = SportOrange,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Text(
-                                text = "${formatEventMetadata(event.date)} • ${event.name}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(
-                                imageVector = Icons.Default.ChevronRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Lightweight, left-aligned Dashboard header. Deliberately does NOT reuse the shared
- * [com.vamshi.field.ui.components.AppTopBar] (solid-primary, centered, white title)
- * since that contract is shared across other screens — this is a Dashboard-local visual
- * treatment only, with no navigation/behavior change.
- */
-@Composable
-private fun DashboardHeader(
-    onSettingsClick: () -> Unit
-) {
-    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-    val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(R.drawable.logo),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold, color = onSurfaceColor)) {
-                            append("Field")
-                        }
-                        withStyle(style = SpanStyle(fontWeight = FontWeight.Normal, color = onSurfaceVariantColor)) {
-                            append(" — Testing")
-                        }
-                    },
-                    style = MaterialTheme.typography.titleLarge
-                )
-            }
-            DashboardHeaderIconButton(
-                icon = Icons.Default.Settings,
-                contentDescription = "Settings",
-                onClick = onSettingsClick
-            )
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), thickness = 1.dp)
-    }
 }
 
 @Composable
-private fun DashboardHeaderIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = modifier
-            .minimumInteractiveComponentSize()
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            icon,
-            contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-@Composable
-private fun ContextHeaderCard(
-    athleteCount: Int,
-    eventCount: Int,
-    coachFirstName: String,
-    coachLastName: String
-) {
-    val greetingPrefix = remember {
-        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-            in 5..11 -> "Good morning"
-            in 12..16 -> "Good afternoon"
-            else -> "Good evening"
-        }
-    }
-    val displayName = listOf(coachFirstName, coachLastName)
-        .filter { it.isNotBlank() }
-        .joinToString(" ")
-        .ifBlank { "Coach" }
-    val greeting = "$greetingPrefix, $displayName"
-    val dateStr = remember {
-        SimpleDateFormat("EEEE, d MMM", Locale.getDefault())
-            .format(Date())
-    }
-
-    val headerGradient = remember {
-        Brush.linearGradient(
-            colors = listOf(ElectricBlue, lerp(ElectricBlue, AquaCyan, 0.2f))
-        )
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(elevation = 3.dp, shape = RoundedCornerShape(24.dp), clip = false),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(headerGradient)
-                .padding(horizontal = 18.dp, vertical = 16.dp)
-        ) {
-            Text(
-                dateStr.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                greeting,
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                "$athleteCount Athletes  •  $eventCount Events",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White
-            )
-        }
-    }
+private fun SectionHeader(title: String, modifier: Modifier = Modifier) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = modifier.semantics { heading() }
+    )
 }
 
 /** Quiet link to the "How to use Field" help page. Always available; never auto-opens. */
@@ -510,128 +324,676 @@ private fun HowToUseEntry(onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun HeroCard(
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    PrimaryActionCard(
-        modifier = modifier,
-        title = "Start Group Testing Event",
-        subtitle = "Create and launch a test session",
-        icon = Icons.Default.PlayArrow,
-        accentColor = SportOrange,
-        accentContainerColor = SportOrangeContainer,
-        buttonLabel = "Start",
-        buttonIcon = Icons.Default.PlayArrow,
-        isHero = true,
-        onClick = onClick
-    )
-}
 
-@Composable
-private fun PrimaryActionCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    accentColor: Color,
-    accentContainerColor: Color,
-    buttonLabel: String,
-    buttonIcon: ImageVector,
-    modifier: Modifier = Modifier,
-    isHero: Boolean = false,
-    onClick: () -> Unit
-) {
-    val cardPaddingHorizontal = if (isHero) 17.dp else 16.dp
-    val cardPaddingVertical = if (isHero) 15.dp else 12.dp
-    val iconContainerSize = if (isHero) 48.dp else 44.dp
-    val iconSize = if (isHero) 26.dp else 24.dp
-    val titleStyle = if (isHero) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleMedium
-    val subtitleStyle = if (isHero) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
-    val buttonPaddingHorizontal = if (isHero) 15.dp else 12.dp
-    val buttonPaddingVertical = if (isHero) 9.dp else 8.dp
-    val buttonIconSize = if (isHero) 16.dp else 15.dp
-    val buttonTextStyle = if (isHero) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium
-    val baseElevation = if (isHero) 2.dp else 1.dp
-    val cardRadius = 22.dp
+// ---------------------------------------------------------------------------------------------
+// Testing
+// ---------------------------------------------------------------------------------------------
 
-    Card(
-        modifier = modifier
+/**
+ * The most prominent card on Home, drawn like a sticker: a flat orange face with a darker rim
+ * and a thick bottom lip, oval track lanes in the top-right, an illustrated stopwatch and
+ * whistle with sparkles, a small runner, and a white Start pill with its own lip.
+ * The same rim-and-lip treatment is used by the Insights cards ([InsightCard]).
+ * The face is SportOrange (#CC4B00), dark enough for white body text (about 4.6:1).
+ */
+@Composable
+private fun GroupTestingHeroCard(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    val face = SportOrange
+    val rim = lerp(SportOrange, Color.Black, 0.31f)
+
+    // The lip: a darker copy of the shape peeking out under the face.
+    Box(
+        modifier = Modifier
             .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .pressInteraction(
-                shape = RoundedCornerShape(cardRadius),
-                baseElevation = baseElevation,
-                onClick = onClick
-            ),
-        shape = RoundedCornerShape(cardRadius),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp) // Handled by pressInteraction
+            .background(rim, shape)
+            .clip(shape)
+            .clickable(onClickLabel = "Start a group testing session", onClick = onClick)
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .padding(horizontal = cardPaddingHorizontal, vertical = cardPaddingVertical)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxWidth()
+                .padding(bottom = 6.dp)
+                .border(2.dp, rim, shape)
+                .clip(shape)
+                .background(face)
         ) {
-            Box(
+            TrackLanes(modifier = Modifier.matchParentSize())
+            HeroIllustration(
                 modifier = Modifier
-                    .size(iconContainerSize)
-                    .background(accentContainerColor, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(iconSize)
-                )
-            }
-            Spacer(modifier = Modifier.width(13.dp))
-            Column(modifier = Modifier.weight(1f)) {
+                    .align(Alignment.TopEnd)
+                    .padding(top = 10.dp, end = 10.dp)
+            )
+            Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp)) {
                 Text(
-                    title,
-                    style = titleStyle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold
+                    "Group Testing",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    maxLines = 1
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    subtitle,
-                    style = subtitleStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "Launch a live testing session",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color.White,
+                    modifier = Modifier.padding(end = 40.dp)
                 )
-            }
-            Spacer(modifier = Modifier.width(11.dp))
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = accentColor
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = buttonPaddingHorizontal, vertical = buttonPaddingVertical),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        buttonIcon,
-                        contentDescription = buttonLabel,
-                        tint = Color.White,
-                        modifier = Modifier.size(buttonIconSize)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        buttonLabel,
-                        style = buttonTextStyle,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Spacer(Modifier.height(22.dp))
+                StartSessionButton(lip = rim, onClick = onClick)
             }
         }
     }
 }
 
+@Composable
+private fun StartSessionButton(lip: Color, onClick: () -> Unit) {
+    val pill = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(lip.copy(alpha = 0.55f), pill)
+    ) {
+        Surface(
+            onClick = onClick,
+            shape = pill,
+            color = Color.White,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp)
+                .heightIn(min = 56.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(vertical = 16.dp)
+            ) {
+                Text(
+                    "Start Session",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Spacer(Modifier.width(10.dp))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = TextPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
+}
 
+private val HeroCream = Color(0xFFFFF1E6)
+private val HeroSpark = Color(0xFFFFD54F)
+
+/** Oval running-track lanes from the top-right corner, with lane dashes. Decorative only. */
+@Composable
+private fun TrackLanes(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val line = Color.White.copy(alpha = 0.22f)
+        val stroke = Stroke(width = 2.dp.toPx())
+        val gap = 18.dp.toPx()
+        // Ovals centred off the right edge, so only their left curves cross the card.
+        val cx = size.width * 1.02f
+        val cy = size.height * 0.22f
+        for (i in 0 until 5) {
+            val rx = size.width * 0.30f + gap * i
+            val ry = size.height * 0.55f + gap * i
+            drawOval(
+                color = line,
+                topLeft = Offset(cx - rx, cy - ry),
+                size = Size(rx * 2, ry * 2),
+                style = stroke
+            )
+        }
+        // Dashes painted along the middle lane.
+        val rx = size.width * 0.30f + gap * 1.5f
+        val ry = size.height * 0.55f + gap * 1.5f
+        for (k in 0 until 6) {
+            val t = PI * (0.62 + k * 0.09)
+            val p = Offset(cx + (rx * cos(t)).toFloat(), cy + (ry * sin(t)).toFloat())
+            drawCircle(Color.White.copy(alpha = 0.30f), 1.6.dp.toPx(), p)
+        }
+    }
+}
+
+/**
+ * A cream stopwatch and whistle with dark outlines, a small runner on the track, and yellow
+ * sparkles. Brand and decoration colours only, never zone colours.
+ */
+@Composable
+private fun HeroIllustration(modifier: Modifier = Modifier) {
+    val outline = lerp(SportOrange, Color.Black, 0.52f)
+    Box(modifier = modifier.size(width = 150.dp, height = 112.dp)) {
+        Icon(
+            Icons.AutoMirrored.Filled.DirectionsRun,
+            contentDescription = null,
+            tint = HeroCream,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = 6.dp)
+                .size(26.dp)
+        )
+        Canvas(Modifier.matchParentSize()) {
+            val u = size.width / 150f            // 1 unit = 1/150 of the box width
+            val line = 2.2.dp.toPx()
+
+            fun star(cx: Float, cy: Float, r: Float, color: Color) {
+                val p = Path().apply {
+                    moveTo(cx, cy - r)
+                    quadraticTo(cx, cy, cx + r, cy)
+                    quadraticTo(cx, cy, cx, cy + r)
+                    quadraticTo(cx, cy, cx - r, cy)
+                    quadraticTo(cx, cy, cx, cy - r)
+                    close()
+                }
+                drawPath(p, color)
+            }
+
+            // Stopwatch: crown, side button, cream face, inner ring, ticks, hand.
+            val sc = Offset(108 * u, 56 * u)
+            val sr = 30 * u
+            drawRoundRect(HeroCream, Offset(sc.x - 6 * u, sc.y - sr - 12 * u), Size(12 * u, 9 * u), androidx.compose.ui.geometry.CornerRadius(3 * u))
+            drawRoundRect(outline, Offset(sc.x - 6 * u, sc.y - sr - 12 * u), Size(12 * u, 9 * u), androidx.compose.ui.geometry.CornerRadius(3 * u), style = Stroke(line))
+            drawLine(outline, Offset(sc.x, sc.y - sr - 3 * u), Offset(sc.x, sc.y - sr), line)
+            drawLine(outline, Offset(sc.x + sr * 0.72f, sc.y - sr * 0.72f), Offset(sc.x + sr * 0.92f, sc.y - sr * 0.92f), line * 2.2f, StrokeCap.Round)
+            drawCircle(HeroCream, sr, sc)
+            drawCircle(outline, sr, sc, style = Stroke(line))
+            drawCircle(outline.copy(alpha = 0.35f), sr * 0.78f, sc, style = Stroke(line * 0.6f))
+            for (k in 0 until 12) {
+                val a = 2 * PI * k / 12
+                val r1 = sr * (if (k % 3 == 0) 0.58f else 0.66f)
+                val r2 = sr * 0.74f
+                drawLine(
+                    outline.copy(alpha = 0.7f),
+                    Offset(sc.x + (r1 * sin(a)).toFloat(), sc.y - (r1 * cos(a)).toFloat()),
+                    Offset(sc.x + (r2 * sin(a)).toFloat(), sc.y - (r2 * cos(a)).toFloat()),
+                    line * 0.6f
+                )
+            }
+            drawLine(SportOrange, sc, Offset(sc.x + sr * 0.42f, sc.y - sr * 0.40f), line * 1.2f, StrokeCap.Round)
+            drawCircle(outline, 2.4f * u, sc)
+
+            // Whistle: a round chamber and a mouthpiece, overlapping the stopwatch's lower left.
+            val wc = Offset(66 * u, 84 * u)
+            val wr = 14 * u
+            val body = Path().apply {
+                addRoundRect(
+                    androidx.compose.ui.geometry.RoundRect(
+                        left = wc.x - 2 * u, top = wc.y - wr, right = wc.x + 34 * u, bottom = wc.y + 2 * u,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(5 * u)
+                    )
+                )
+            }
+            drawPath(body, HeroCream)
+            drawPath(body, outline, style = Stroke(line))
+            drawCircle(HeroCream, wr, wc)
+            drawCircle(outline, wr, wc, style = Stroke(line))
+            drawCircle(outline.copy(alpha = 0.55f), wr * 0.45f, wc, style = Stroke(line * 0.7f))
+            drawLine(outline, Offset(wc.x + 12 * u, wc.y - wr + 4 * u), Offset(wc.x + 20 * u, wc.y - wr + 4 * u), line, StrokeCap.Round)
+
+            // Sparkles and rays.
+            star(70 * u, 22 * u, 6 * u, HeroSpark)
+            star(144 * u, 96 * u, 5 * u, HeroSpark)
+            star(52 * u, 54 * u, 3.5f * u, HeroCream)
+            val ray = HeroSpark
+            drawLine(ray, Offset(138 * u, 20 * u), Offset(146 * u, 12 * u), line, StrokeCap.Round)
+            drawLine(ray, Offset(142 * u, 32 * u), Offset(150 * u, 30 * u), line, StrokeCap.Round)
+            drawLine(ray, Offset(132 * u, 104 * u), Offset(140 * u, 110 * u), line, StrokeCap.Round)
+        }
+    }
+}
+
+/** Individual / Quick test: a tinted icon tile, an arrow, a title and one line. */
+@Composable
+private fun TestModeCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    tint: Color,
+    tileColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Sticker treatment shared with the Group Testing and Insights cards: a rim and a bottom
+    // lip in a darker tone of this card's accent (blue for Individual, orange for Quick).
+    val surface = MaterialTheme.colorScheme.surface
+    val rim = lerp(surface, tint, 0.45f)
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier = modifier
+            .background(rim, shape)
+            .clip(shape)
+            .clickable(onClickLabel = "Open $title", onClick = onClick)
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(bottom = 5.dp)
+                .border(1.5.dp, rim, shape)
+                .clip(shape)
+                .background(surface)
+        ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(tileColor, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2
+            )
+        }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Insights: real data only
+// ---------------------------------------------------------------------------------------------
+
+private val InsightCardHeight = 212.dp
+
+@Composable
+private fun InsightsRow(
+    insights: HomeInsights,
+    isLoading: Boolean,
+    onLeaderboardClick: (LeaderboardPreview) -> Unit,
+    onAthleteClick: (athleteId: String) -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val board = insights.leaderboard
+        val radar = insights.athleteRadar
+        InsightCard(
+            title = "Leaderboard",
+            titleIcon = Icons.Default.EmojiEvents,
+            warm = true,
+            onClickLabel = board?.let { "Open the ${it.testName} leaderboard" },
+            onClick = board?.let { { onLeaderboardClick(it) } },
+            modifier = Modifier.weight(1f)
+        ) {
+            when {
+                isLoading -> Unit
+                board == null -> InsightPlaceholder("The top three appear after your first group session")
+                else -> PodiumContent(board)
+            }
+        }
+        InsightCard(
+            title = "Athlete Radar",
+            titleIcon = null,
+            badge = radar?.athleteName?.substringBefore(' '),
+            warm = false,
+            onClickLabel = radar?.let { "Open ${it.athleteName}" },
+            onClick = radar?.let { { onAthleteClick(it.athleteId) } },
+            modifier = Modifier.weight(1f)
+        ) {
+            when {
+                isLoading -> Unit
+                radar == null -> InsightPlaceholder("An athlete's profile appears after their first graded test")
+                else -> RadarContent(radar)
+            }
+        }
+    }
+}
+
+/**
+ * A tinted card for one insight: warm (peach) for the leaderboard, cool (blue) for the radar.
+ * In dark theme the tint drops to a wash over the surface so the card doesn't glow.
+ */
+@Composable
+private fun InsightCard(
+    title: String,
+    titleIcon: ImageVector?,
+    warm: Boolean,
+    onClickLabel: String?,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    badge: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val surface = MaterialTheme.colorScheme.surface
+    val dark = surface.luminance() < 0.5f
+    val accent = if (warm) SportOrange else ElectricBlue
+    val container = when {
+        dark -> lerp(surface, accent, 0.10f)
+        warm -> SportOrangeContainer
+        else -> lerp(BlueIconBg, Color.White, 0.65f)
+    }
+    // Same sticker treatment as the Group Testing card: a darker rim and a bottom lip.
+    val rim = if (dark) lerp(surface, accent, 0.45f) else lerp(container, accent, 0.45f)
+    val shape = RoundedCornerShape(22.dp)
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick)
+    } else Modifier
+    Box(
+        modifier = modifier
+            .height(InsightCardHeight)
+            .background(rim, shape)
+            .clip(shape)
+            .then(clickModifier)
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(bottom = 5.dp)
+                .border(1.5.dp, rim, shape)
+                .clip(shape)
+                .background(container)
+        ) {
+        Box(Modifier.fillMaxSize()) {
+            if (warm) Confetti(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp))
+            Column(Modifier.fillMaxSize().padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    if (titleIcon != null) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(titleIcon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (badge != null) {
+                        Text(
+                            badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .widthIn(max = 72.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(surface)
+                                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                content()
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.InsightPlaceholder(text: String) {
+    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/** A few slanted streamers in the leaderboard card's corner. Brand colours, never zone colours. */
+@Composable
+private fun Confetti(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(width = 44.dp, height = 30.dp)) {
+        val w = 2.5.dp.toPx()
+        val bits = listOf(
+            Triple(Offset(0.10f, 0.55f), Offset(0.22f, 0.30f), SportOrange),
+            Triple(Offset(0.38f, 0.20f), Offset(0.46f, 0.00f), ElectricBlue),
+            Triple(Offset(0.62f, 0.62f), Offset(0.80f, 0.50f), AquaCyan),
+            Triple(Offset(0.78f, 0.18f), Offset(0.96f, 0.26f), SportOrange)
+        )
+        bits.forEach { (a, b, c) ->
+            drawLine(c, Offset(a.x * size.width, a.y * size.height), Offset(b.x * size.width, b.y * size.height), w, StrokeCap.Round)
+        }
+        drawCircle(ElectricBlue, 2.dp.toPx(), Offset(size.width * 0.58f, size.height * 0.95f))
+        drawCircle(SportOrange, 2.dp.toPx(), Offset(size.width * 0.02f, size.height * 0.05f))
+    }
+}
+
+/** 2nd · 1st · 3rd on steps, each with an initials avatar and first name; the test underneath. */
+@Composable
+private fun ColumnScope.PodiumContent(board: LeaderboardPreview) {
+    val byRank = board.entries.associateBy { it.rank }
+    Row(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = board.entries.joinToString(prefix = "${board.testName}: ") {
+                    "${ordinal(it.rank)} ${it.athleteName}, ${it.scoreText} ${it.unit}".trim()
+                }
+            },
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        PodiumStep(byRank[2], rank = 2, stepHeight = 34.dp, color = ElectricBlue, modifier = Modifier.weight(1f))
+        PodiumStep(byRank[1], rank = 1, stepHeight = 48.dp, color = SportOrange, modifier = Modifier.weight(1f))
+        PodiumStep(byRank[3], rank = 3, stepHeight = 24.dp, color = AquaCyan, modifier = Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        board.testName,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+private fun PodiumStep(
+    entry: LeaderboardPreviewEntry?,
+    rank: Int,
+    stepHeight: Dp,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (entry != null) {
+            if (rank == 1) {
+                Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+            }
+            val avatar = if (rank == 1) 34.dp else 30.dp
+            Box(
+                modifier = Modifier
+                    .size(avatar)
+                    .background(color, CircleShape)
+                    .border(2.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    initials(entry.athleteName),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (color == AquaCyan) TextPrimary else Color.White
+                )
+            }
+            Text(
+                entry.athleteName.substringBefore(' '),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp, bottom = 3.dp)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(stepHeight)
+                .background(
+                    color.copy(alpha = if (entry != null) 0.22f else 0.08f),
+                    RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                "$rank",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (entry != null) 0.85f else 0.3f)
+            )
+        }
+    }
+}
+
+private fun initials(name: String): String =
+    name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)
+        .joinToString("") { it.first().uppercase() }
+        .ifEmpty { "?" }
+
+/** One athlete's radar, small: short spoke labels, the latest session underneath. */
+@Composable
+private fun ColumnScope.RadarContent(radar: AthleteRadarPreview) {
+    val spoken = buildString {
+        append("${radar.athleteName}. ")
+        radar.axes.filter { it.testCount > 0 }.joinTo(this) {
+            "${it.label} ${ordinal((it.normalizedScore * 100).toInt())}"
+        }
+    }
+    MiniRadar(
+        axes = radar.axes,
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .semantics { contentDescription = spoken }
+    )
+    Text(
+        radar.eventName,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+/**
+ * Rings, spokes and short category names, with the athlete's shape in Electric Blue. As on the
+ * full chart, untested spokes keep their label (faded) but get no vertex, so a partly tested
+ * athlete isn't drawn as weak everywhere; below three tested spokes only the dots are drawn.
+ */
+@Composable
+private fun MiniRadar(axes: List<RadarAxisScore>, modifier: Modifier = Modifier) {
+    if (axes.size < 3) return
+    val measurer = rememberTextMeasurer()
+    val ink = MaterialTheme.colorScheme.onSurface
+    val grid = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
+    val labelStyle = TextStyle(fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+    Canvas(modifier) {
+        val n = axes.size
+        val gap = 3.dp.toPx()
+        val c = Offset(size.width / 2f, size.height / 2f)
+        fun angle(i: Int) = -PI / 2 + 2 * PI * i / n
+        val labels = axes.map { axis ->
+            measurer.measure(
+                shortAxisLabel(axis),
+                labelStyle.copy(color = if (axis.testCount > 0) ink else ink.copy(alpha = 0.35f))
+            )
+        }
+        // Word labels are wider than the old three-letter codes, so size the web to whatever
+        // room the labels leave: each label sits just outside its spoke's tip, growing outward.
+        val radius = labels.indices.minOf { i ->
+            val dx = abs(cos(angle(i))).toFloat()
+            val dy = abs(sin(angle(i))).toFloat()
+            val w = labels[i].size.width.toFloat()
+            val h = labels[i].size.height.toFloat()
+            val byWidth = if (dx < 0.01f) Float.MAX_VALUE else (size.width / 2f - w / 2f * (1 + dx)) / dx - gap
+            val byHeight = if (dy < 0.01f) Float.MAX_VALUE else (size.height / 2f - h / 2f * (1 + dy)) / dy - gap
+            min(byWidth, byHeight)
+        }.coerceAtLeast(16.dp.toPx())
+        fun point(i: Int, f: Float): Offset {
+            val a = angle(i)
+            return Offset(c.x + (radius * f * cos(a)).toFloat(), c.y + (radius * f * sin(a)).toFloat())
+        }
+        // Rings and spokes.
+        for (level in 1..4) {
+            val path = Path()
+            for (i in 0 until n) {
+                val p = point(i, level / 4f)
+                if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+            }
+            path.close()
+            drawPath(path, grid, style = Stroke(1.dp.toPx()))
+        }
+        for (i in 0 until n) drawLine(grid, c, point(i, 1f), 1.dp.toPx())
+
+        // The athlete's shape, through tested spokes only.
+        val tested = axes.indices.filter { axes[it].testCount > 0 }
+        val vertices = tested.map { point(it, axes[it].normalizedScore.coerceIn(0.04f, 1f)) }
+        if (vertices.size >= 3) {
+            val shape = Path().apply {
+                vertices.forEachIndexed { k, p -> if (k == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+                close()
+            }
+            drawPath(shape, ElectricBlue.copy(alpha = 0.25f))
+            drawPath(shape, ElectricBlue, style = Stroke(2.dp.toPx()))
+        }
+        vertices.forEach { drawCircle(ElectricBlue, 3.dp.toPx(), it) }
+
+        // Labels just outside the rim.
+        labels.forEachIndexed { i, layout ->
+            val a = angle(i)
+            val r = radius + gap
+            val ca = cos(a).toFloat()
+            val sa = sin(a).toFloat()
+            val w = layout.size.width.toFloat()
+            val h = layout.size.height.toFloat()
+            // Anchor the label's inner edge at the tip: right-side labels grow right, top ones up.
+            val at = Offset(c.x + r * ca, c.y + r * sa)
+            drawText(layout, topLeft = Offset(at.x - w / 2f + ca * w / 2f, at.y - h / 2f + sa * h / 2f))
+        }
+    }
+}
+
+/**
+ * The Reports radar's category names, shortened to fit the small card: "Cardiovascular
+ * Endurance" → "Cardio", "Muscular Strength" → "Strength". Custom categories keep their own name,
+ * cut to its first word when it is long.
+ */
+internal fun shortAxisLabel(axis: RadarAxisScore): String {
+    val known = mapOf(
+        "cat_cardio" to "Cardio", "cat_muscular_strength" to "Strength",
+        "cat_muscular_endurance" to "Musc.\nEndur.", "cat_flexibility" to "Flex.",
+        "cat_speed" to "Speed", "cat_agility" to "Agility", "cat_power" to "Power",
+        "cat_balance" to "Balance", "cat_coordination" to "Coord.", "cat_reaction_time" to "Reaction"
+    )
+    axis.categoryId?.let { id -> known[id]?.let { return it } }
+    val name = axis.label.trim().ifEmpty { return "—" }
+    if (name.length <= 9) return name
+    val first = name.split(Regex("\\s+")).first()
+    return if (first.length <= 9) first else first.take(7) + "."
+}
 
 @Composable
 private fun QuickActionCard(
@@ -687,22 +1049,6 @@ private fun QuickActionCard(
     }
 }
 
-private fun formatEventMetadata(timestamp: Long): String {
-    val calendar = Calendar.getInstance().apply { timeInMillis = timestamp }
-    val today = Calendar.getInstance()
-    val yesterday = Calendar.getInstance().apply { add(Calendar.DATE, -1) }
-
-    val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
-
-    val dayString = when {
-        calendar.get(Calendar.YEAR) == today.get(Calendar.YEAR) && calendar.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) -> "Today"
-        calendar.get(Calendar.YEAR) == yesterday.get(Calendar.YEAR) && calendar.get(Calendar.DAY_OF_YEAR) == yesterday.get(Calendar.DAY_OF_YEAR) -> "Yesterday"
-        else -> SimpleDateFormat("MMM d", Locale.getDefault()).format(calendar.time)
-    }
-
-    return "$dayString • ${timeFormat.format(calendar.time)}"
-}
-
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -753,27 +1099,40 @@ fun EmptyState(
     }
 }
 
-@Preview
+@Preview(heightDp = 1500)
 @Composable
 private fun DashboardContentPreview() {
+    val now = System.currentTimeMillis()
+    val cats = listOf("cat_cardio" to "Cardiovascular Endurance", "cat_muscular_strength" to "Muscular Strength",
+        "cat_muscular_endurance" to "Muscular Endurance", "cat_flexibility" to "Flexibility", "cat_speed" to "Speed",
+        "cat_agility" to "Agility", "cat_power" to "Power", "cat_balance" to "Balance")
+    val scores = listOf(0.72f, 0.81f, 0.55f, 0.6f, 0f, 0.44f, 0.9f, 0f)
     FieldTheme {
         DashboardContent(
             uiState = DashboardUiState(
                 activeAthletes = 25,
                 scheduledTestCount = 4,
-                availableEvents = listOf(
-                    TestingEvent(
-                        id = "1",
-                        name = "Max-Out Day",
-                        date = System.currentTimeMillis() - 86400000,
-                        groupId = "1",
+                isLoading = false,
+                isInsightsLoading = false,
+                isGettingStartedDismissed = true,
+                insights = HomeInsights(
+                    athleteRadar = AthleteRadarPreview(
+                        athleteId = "a1", athleteName = "Leo Martin", eventName = "Benchmark Round 10", eventDate = now,
+                        axes = cats.mapIndexed { i, (id, name) ->
+                            RadarAxisScore(RadarAxis.STRENGTH, scores[i], if (scores[i] > 0f) 1 else 0, name, id)
+                        }
                     ),
-                    TestingEvent(
-                        id = "2",
-                        name = "Combine Prep",
-                        date = System.currentTimeMillis() - 86400000 * 2,
-                        groupId = "2",
+                    leaderboard = LeaderboardPreview(
+                        eventId = "e1", groupId = "g1", eventName = "Benchmark Round 10", testName = "Push-Up Test",
+                        entries = listOf(
+                            LeaderboardPreviewEntry(1, "a1", "Leo Martin", "63", "reps", 85),
+                            LeaderboardPreviewEntry(2, "a2", "Maya Singh", "57", "reps", 85),
+                            LeaderboardPreviewEntry(3, "a3", "Sam Lee", "48", "reps", 77)
+                        )
                     )
+                ),
+                availableEvents = listOf(
+                    TestingEvent(id = "1", name = "Max-Out Day", date = now - 86400000, groupId = "1")
                 )
             ),
             onAction = {}

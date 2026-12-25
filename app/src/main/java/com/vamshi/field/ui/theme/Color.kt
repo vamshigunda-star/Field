@@ -5,11 +5,11 @@ import androidx.compose.ui.graphics.Color
 // AUTO-GENERATED from design.md - DO NOT EDIT MANUALLY
 
 val ElectricBlue = Color(0xFF0052FF)
-val DynamicOrange = Color(0xFFFF5E00)
+val DynamicOrange = Color(0xFFCC4B00)
 val AquaCyan = Color(0xFF00D1FF)
 val NavyVariant = Color(0xFF1B263B)
 val SportBlue = Color(0xFF0052FF)
-val SportOrange = Color(0xFFFF5E00)
+val SportOrange = Color(0xFFCC4B00)
 val SportOrangeContainer = Color(0xFFFFF4EC)
 val PeachIconBg = Color(0xFFF6D0C0)
 val BlueIconBg = Color(0xFFC7D7FF)
