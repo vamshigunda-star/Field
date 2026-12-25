@@ -28,7 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -80,6 +82,8 @@ fun HomeHeader(
     val date = remember { SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(Date()).uppercase() }
     // The art's own corners are rounded on white at about 9 % of its height; 10 % hides the white.
     val shape = RoundedCornerShape(percent = 10)
+    // A soft shadow keeps the text legible where it crosses the art's light swirls.
+    val legible = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 2f), blurRadius = 8f)
 
     // A picture-led banner: on tablets it is capped and centred rather than stretched.
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -128,7 +132,7 @@ fun HomeHeader(
                                 append(" — Testing")
                             }
                         },
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = sp(0.058f), lineHeight = sp(0.068f)),
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = sp(0.058f), lineHeight = sp(0.068f), shadow = legible),
                         maxLines = 1
                     )
                 }
@@ -146,7 +150,8 @@ fun HomeHeader(
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontSize = sp(0.032f),
                             lineHeight = sp(0.04f),
-                            letterSpacing = 1.sp
+                            letterSpacing = 1.sp,
+                            shadow = legible
                         ),
                         fontWeight = FontWeight.Bold,
                         color = Color.White.copy(alpha = 0.9f),
@@ -157,7 +162,8 @@ fun HomeHeader(
                         "$greetingPrefix, $name",
                         style = MaterialTheme.typography.headlineSmall.copy(
                             fontSize = sp(0.058f),
-                            lineHeight = sp(0.068f)
+                            lineHeight = sp(0.068f),
+                            shadow = legible
                         ),
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
@@ -170,7 +176,8 @@ fun HomeHeader(
                         "${countOf(athleteCount, "Athlete")}  •  ${countOf(eventCount, "Event")}",
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontSize = sp(0.036f),
-                            lineHeight = sp(0.046f)
+                            lineHeight = sp(0.046f),
+                            shadow = legible
                         ),
                         color = Color.White,
                         maxLines = 1

@@ -212,6 +212,8 @@ Home keeps the 1.0.8 visual language (white surfaces, 1 dp outline at 12 % alpha
 
 **Brand orange (2026-12-25):** `SportOrange` and `DynamicOrange` (the theme's `secondary`) are both `#CC4B00` everywhere in the app; they were `#FF5E00`. The deeper tone carries white text at about 4.6:1 (the old one about 3:1), so orange buttons and badges with white labels pass AA. Trade-off: orange as text or an icon on the dark background drops from about 5.7:1 to about 3.8:1 — fine for icons and large text, not for small orange body text in dark theme.
 
+**Tablets and dark theme:** Home is one centred column at most 720 dp wide, the header's own cap, so cards never stretch across a tablet; the side margins are grid padding, so they still scroll. Quick Actions sit 4 across when the column is at least 600 dp wide, otherwise 2 × 2. Header text carries a soft black shadow (35 %, 8 px blur) so it stays legible where it crosses the art's swirls. In dark theme the Insights radar shape is Electric Blue lifted 40 % toward white; plain Electric Blue barely shows on the dark card.
+
 **Sticker treatment:** the Group Testing hero, the Individual / Quick test cards and both Insights cards share one look: a darker rim (the card's accent mixed 45 % into its fill) and a 5–6 dp bottom lip in the same tone. The Quick Actions tiles keep the plain 1.0.8 card.
 
 **Roster athlete card (2026-12-25):** the initials tile is always blue, including for athletes with a medical alert or restriction. The red warning icon beside the name is the single medical flag on the card.

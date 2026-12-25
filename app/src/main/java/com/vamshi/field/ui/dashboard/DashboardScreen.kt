@@ -139,13 +139,17 @@ fun DashboardContent(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0)
         ) { paddingValues ->
+          BoxWithConstraints(Modifier.fillMaxSize().padding(paddingValues)) {
+            // On tablets Home is one centred column as wide as the header (720dp), so cards
+            // don't stretch across the screen; the margins are padding, so they still scroll.
+            val side = maxOf(16.dp, (maxWidth - HomeMaxWidth) / 2)
+            val quickActionColumns = if (maxWidth - side * 2 >= 600.dp) 4 else 2
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 150.dp),
+                columns = GridCells.Fixed(quickActionColumns),
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
                     .statusBarsPadding(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(horizontal = side, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -269,9 +273,13 @@ fun DashboardContent(
                     )
                 }
             }
+          }
         }
     }
 }
+
+/** Home's widest content column, matching the header's cap in [HomeHeader]. */
+private val HomeMaxWidth = 720.dp
 
 @Composable
 private fun SectionHeader(title: String, modifier: Modifier = Modifier) {
@@ -909,6 +917,10 @@ private fun MiniRadar(axes: List<RadarAxisScore>, modifier: Modifier = Modifier)
     val measurer = rememberTextMeasurer()
     val ink = MaterialTheme.colorScheme.onSurface
     val grid = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
+    // Electric Blue barely shows on the dark card; lift it toward white there.
+    val shapeColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+        lerp(ElectricBlue, Color.White, 0.40f)
+    } else ElectricBlue
     val labelStyle = TextStyle(fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
     Canvas(modifier) {
         val n = axes.size
@@ -956,10 +968,10 @@ private fun MiniRadar(axes: List<RadarAxisScore>, modifier: Modifier = Modifier)
                 vertices.forEachIndexed { k, p -> if (k == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
                 close()
             }
-            drawPath(shape, ElectricBlue.copy(alpha = 0.25f))
-            drawPath(shape, ElectricBlue, style = Stroke(2.dp.toPx()))
+            drawPath(shape, shapeColor.copy(alpha = 0.25f))
+            drawPath(shape, shapeColor, style = Stroke(2.dp.toPx()))
         }
-        vertices.forEach { drawCircle(ElectricBlue, 3.dp.toPx(), it) }
+        vertices.forEach { drawCircle(shapeColor, 3.dp.toPx(), it) }
 
         // Labels just outside the rim.
         labels.forEachIndexed { i, layout ->
