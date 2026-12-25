@@ -184,7 +184,7 @@ fun DashboardContent(
 
                 // ── Testing ────────────────────────────────────────────────────────────
                 item(span = { GridItemSpan(maxLineSpan) }, key = "testing_header") {
-                    SectionHeader("Testing")
+                    SectionHeader("Testing", modifier = Modifier.padding(top = 8.dp))
                 }
                 item(span = { GridItemSpan(maxLineSpan) }, key = "group_hero") {
                     GroupTestingHeroCard(
@@ -285,8 +285,8 @@ private val HomeMaxWidth = 720.dp
 private fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     Text(
         title,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
+        // titleLarge (22sp): the cards beneath carry 24sp titles, so a 16sp header read as small.
+        style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onBackground,
         modifier = modifier.semantics { heading() }
     )

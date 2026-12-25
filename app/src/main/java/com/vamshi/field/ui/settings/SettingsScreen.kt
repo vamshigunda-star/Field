@@ -10,8 +10,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -153,6 +154,7 @@ fun SettingsContent(
     val onConnectClick = { pickAccount() }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             AppTopBar(
                 title = "Settings",
@@ -167,129 +169,52 @@ fun SettingsContent(
             )
         },
     ) { paddingValues ->
-        Column(
+        // On tablets one centred column, as wide as Home's (720dp), so cards don't stretch.
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Text(
-                text = "Data Backup & Restore",
-                style = MaterialTheme.typography.headlineMedium,
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (uiState.errorMessage != null) {
-                Text(
-                    text = uiState.errorMessage,
-                    color = if (uiState.errorMessage.contains("successful", ignoreCase = true)) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                )
-            }
-
-            if (uiState.isSyncing) {
-                CircularProgressIndicator()
-                Text("Syncing in progress...")
-            } else {
-                if (!uiState.isDriveConnected) {
-                    Button(onClick = { onConnectClick() }) {
-                        Text("Connect Google Drive")
-                    }
-                } else {
-                    if (uiState.connectedEmail != null) {
-                        Text(
-                            text = "Connected as: ${uiState.connectedEmail}",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    Button(
-                        onClick = { onAction(SettingsAction.DisconnectDrive) },
-                    ) {
-                        Text("Sign Out")
-                    }
-                }
-
-                Button(
-                    onClick = { onAction(SettingsAction.BackupNow) },
-                    enabled = uiState.isDriveConnected,
-                ) {
-                    Text("Backup Now")
-                }
-
-                Button(
-                    onClick = { onAction(SettingsAction.RequestRestoreData) },
-                    enabled = uiState.isDriveConnected,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Text("Restore Data (Overwrites Local)")
-                }
-            }
-
-            HorizontalDivider()
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (uiState.lastBackupTimestamp != null) {
-                val dateString = SimpleDateFormat("MMM dd, yyyy HH:mm:ss", LocalLocale.current.platformLocale)
-                    .format(Date(uiState.lastBackupTimestamp))
-                Text(
-                    text = "Last Backup: $dateString",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            } else {
-                Text(
-                    text = "No previous backup found locally.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-
-            HorizontalDivider()
-
-            Text(
-                text = "Help",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            ListItem(
-                headlineContent = { Text("How to use Field") },
-                supportingContent = { Text("Short guides to adding athletes, recording tests and reading results") },
-                leadingContent = {
-                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null)
-                },
-                trailingContent = {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-                },
+            Column(
                 modifier = Modifier
+                    .widthIn(max = 720.dp)
                     .fillMaxWidth()
-                    .clickable { onAction(SettingsAction.OpenHowToUse) },
-            )
+                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SettingsSectionLabel("Data Backup & Restore", icon = Icons.Outlined.Cloud)
+                BackupCard(uiState = uiState, onConnectClick = onConnectClick, onAction = onAction)
 
-            HorizontalDivider()
+                SettingsSectionLabel("Help", modifier = Modifier.padding(top = 12.dp))
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.AutoMirrored.Filled.HelpOutline,
+                        title = "How to use Field",
+                        subtitle = "Short guides to adding athletes, recording tests and reading results",
+                        onClick = { onAction(SettingsAction.OpenHowToUse) },
+                    )
+                }
 
-            Text(
-                text = "Credits",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            ListItem(
-                headlineContent = { Text("Developed by Vamshi Gunda") },
-                supportingContent = { Text("Azim Premji University") },
-                leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            ListItem(
-                headlineContent = { Text("Norms compiled by Ayan Ahmad") },
-                supportingContent = { Text("Sports and Fitness Occupational Minor (OM), Azim Premji University") },
-                leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+                SettingsSectionLabel("Credits", modifier = Modifier.padding(top = 12.dp))
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.Outlined.Person,
+                        title = "Developed by Vamshi Gunda",
+                        subtitle = "Azim Premji University",
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 80.dp, end = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    SettingsRow(
+                        icon = Icons.AutoMirrored.Outlined.MenuBook,
+                        title = "Norms compiled by Ayan Ahmad",
+                        subtitle = "Sports and Fitness Occupational Minor (OM), Azim Premji University",
+                    )
+                }
+            }
         }
 
         if (uiState.showRestoreConfirmation) {
