@@ -142,6 +142,7 @@ fun AthleteTabContent(
                     isSelected = isSelected,
                     onToggleSelection = { onAction(RosterAction.OnToggleAthleteSelection(athlete.id)) },
                     onDelete = { onAction(RosterAction.OnDeleteAthlete(athlete.id)) },
+                    onEdit = { onAction(RosterAction.OnEditAthlete(athlete.id)) },
                     onClick = { onAction(RosterAction.OnNavigateToAthleteReport(athlete.id)) }
                 )
             }
@@ -167,6 +168,7 @@ fun SwipeableAthleteCard(
     isSelected: Boolean,
     onToggleSelection: () -> Unit,
     onDelete: () -> Unit,
+    onEdit: () -> Unit,
     onClick: () -> Unit
 ) {
     val dismissState = rememberSwipeToDismissBoxState(
@@ -209,6 +211,7 @@ fun SwipeableAthleteCard(
             groups = groups,
             isSelected = isSelected,
             onToggleSelection = onToggleSelection,
+            onEdit = onEdit,
             onClick = onClick
         )
     }
@@ -220,8 +223,10 @@ fun ModernAthleteCard(
     groups: List<Group>,
     isSelected: Boolean,
     onToggleSelection: () -> Unit,
+    onEdit: () -> Unit,
     onClick: () -> Unit
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
     val initials = "${athlete.firstName.first()}${athlete.lastName.first()}".uppercase()
     val isRestricted = athlete.isRestricted || athlete.medicalAlert != null
     val isDark = isSystemInDarkTheme()
@@ -329,6 +334,29 @@ fun ModernAthleteCard(
                             }
                         }
                     }
+                }
+            }
+
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "Athlete options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Edit details", fontWeight = FontWeight.Medium) },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onEdit()
+                        }
+                    )
                 }
             }
         }

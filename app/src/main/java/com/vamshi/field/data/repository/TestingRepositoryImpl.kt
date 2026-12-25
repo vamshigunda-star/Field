@@ -65,6 +65,11 @@ class TestingRepositoryImpl @Inject constructor(
         dao.insertResult(result.toEntity())
     }
 
+    override suspend fun saveResults(results: List<TestResult>) {
+        if (results.isEmpty()) return
+        dao.insertResults(results.map { it.toEntity() })
+    }
+
     override fun getHistoryForTest(individualId: String, testId: String): Flow<List<TestResult>> {
         return dao.getHistoryForTest(individualId, testId).map { list -> list.map { it.toDomain() } }
     }

@@ -104,7 +104,7 @@ the destination pane; a list pane that starts with a text field needs
 
 | Model | Notes |
 |---|---|
-| `Individual` | Athlete. `dateOfBirth` is epoch millis — **negative before 1970**. `currentAge` is the one age calculation (whole years). |
+| `Individual` | Athlete. `dateOfBirth` is epoch millis — **negative before 1970**. `currentAge` is the one age calculation (whole years). Edited in place from the roster (⋮ → Edit details) via `UpdateAthleteUseCase`. |
 | `Group` | Squad/class; many-to-many with athletes. |
 | `FitnessTest` | `unit`, `isHigherBetter`, `inputParadigm`, `timingMode`, `validMin/validMax`, `interpretationStrategy`, `source` (SEED/USER), `youtubeId`, `isBilateral` (tested on each side). |
 | `NormReference` | Test × sex × age range × score range → percentile + classification. |
@@ -136,8 +136,9 @@ classification anywhere under `ui/` is a defect — four screens once used four 
 - Age is **whole completed years**: `Individual.currentAge`. Do not re-derive it from millis.
 - `StandardsRepositoryImpl` floors any age before querying norms. Norm brackets are integers with
   gaps between rows (5–12, 13–19…), so a fractional 12.6 matched no row and fell through to a
-  closest-age fallback that graded the child against 13–19 norms. Reports re-grade from the stored
-  `ageAtTime`, so the floor must stay at the lookup boundary, not only at capture.
+  closest-age fallback that graded the child against 13–19 norms. Reports show the **stored**
+  grade; only the test-detail norm-band chart (and athlete re-grading, below) looks norms up again
+  from a stored age, so the floor must stay at the lookup boundary, not only at capture.
 - Brackets (`domain/model/people/AgeBracket.kt`): Childhood 5–12, Adolescence 13–19,
   Adults 20–40, Adults 41–62, Older Adults 63–115.
 - Date of birth: future dates are rejected (use case + date picker). Do **not** reject
@@ -265,7 +266,22 @@ Timed tests (`timingMode != MANUAL_ENTRY`) route to the Stopwatch instead. Stopw
 held in the ViewModel (`sessionResults`) and the Room Flow is only backfill — don't make post-write
 UI depend on a Flow re-emitting; it can lag or miss an invalidation.
 
-Stored percentiles are a snapshot at recording time. Changing norms does not regrade history.
+Stored percentiles are a snapshot at recording time, and every screen — reports included — shows
+the stored value. Changing norms does not regrade history.
+
+**One exception: correcting an athlete.** When a coach fixes an athlete's date of birth or sex,
+`UpdateAthleteUseCase` calls `RegradeAthleteResultsUseCase`, which rewrites that athlete's
+`ageAtTime` (`ageOn(event.date)`), `percentile`, `classification` and `normVariantUsed` against
+today's norms. Score, side, timestamps and ids are untouched, and range/side validation is not
+re-run. Without this the fix would change nothing visible.
+
+**Never save an existing athlete through `insertIndividual`.** It is `ABORT` on purpose: under
+`REPLACE`, SQLite deletes the old row first, and `test_results` / `group_members` cascade on that
+delete — every result and membership would vanish. Edits go through `PeopleDao.updateIndividual`
+(`@Update`), and `PeopleRepositoryImpl.updateIndividual` keeps the stored `createdAt`/`isDeleted`.
+The edit starts from the stored athlete so `isRestricted`, `isActive` and `notes` (not on the form)
+survive. `PeopleDaoUpdateTest` covers this. `insertGroup` is still `REPLACE` — fix it the same way
+before anyone builds group editing.
 
 ### Auth gate
 `AuthGateViewModel` → `ResumeSessionUseCase`: an existing coach on the device → Dashboard, none →

@@ -43,24 +43,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vamshi.field.domain.model.people.BiologicalSex
+import com.vamshi.field.domain.model.people.Individual
+import com.vamshi.field.ui.util.countOf
 import com.vamshi.field.ui.theme.SportOrange
 import java.text.SimpleDateFormat
 import java.util.Date
 import androidx.compose.ui.platform.LocalLocale
 
+private const val DAY_MILLIS = 86_400_000L
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegisterAthleteSheet(
     onDismiss: () -> Unit,
-    onConfirm: (String, String, Long, BiologicalSex, String?, String?) -> Unit
+    onConfirm: (String, String, Long, BiologicalSex, String?, String?) -> Unit,
+    /** Null registers a new athlete; an athlete opens the sheet pre-filled to correct their details. */
+    initial: Individual? = null,
+    /** Edit only: how many recorded results a change of date of birth or sex would re-grade. */
+    resultCount: Int? = null
 ) {
-    var firstName by remember { mutableStateOf("") }
-    var lastName by remember { mutableStateOf("") }
-    var selectedSex by remember { mutableStateOf(BiologicalSex.UNSPECIFIED) }
-    var email by remember { mutableStateOf("") }
-    var medicalAlert by remember { mutableStateOf("") }
-    
-    val datePickerState = rememberDatePickerState(selectableDates = PastOrTodayDates)
+    val isEdit = initial != null
+    var firstName by remember { mutableStateOf(initial?.firstName.orEmpty()) }
+    var lastName by remember { mutableStateOf(initial?.lastName.orEmpty()) }
+    var selectedSex by remember { mutableStateOf(initial?.sex ?: BiologicalSex.UNSPECIFIED) }
+    var email by remember { mutableStateOf(initial?.email.orEmpty()) }
+    var medicalAlert by remember { mutableStateOf(initial?.medicalAlert.orEmpty()) }
+
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = initial?.dateOfBirth,
+        selectableDates = PastOrTodayDates
+    )
     var showDatePicker by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
@@ -78,7 +90,7 @@ fun RegisterAthleteSheet(
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Register Athlete", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(if (isEdit) "Edit Athlete" else "Register Athlete", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -157,6 +169,26 @@ fun RegisterAthleteSheet(
                 placeholder = { Text("e.g. Asthma, Knee injury") }
             )
 
+            // Saved results keep the grade from when they were recorded, so a corrected DOB or
+            // sex re-grades them. Say so before the coach saves, not after.
+            // Compared by day: the picker hands back UTC midnight, while a stored DOB may carry a time.
+            val gradingChanged = initial != null && (
+                datePickerState.selectedDateMillis?.let { Math.floorDiv(it, DAY_MILLIS) } !=
+                    Math.floorDiv(initial.dateOfBirth, DAY_MILLIS) ||
+                    selectedSex != initial.sex
+                )
+            if (gradingChanged && (resultCount ?: 0) > 0) {
+                Text(
+                    if (selectedSex == BiologicalSex.UNSPECIFIED) {
+                        "Unspecified has no norms, so their ${countOf(resultCount ?: 0, "recorded result")} will show no grade."
+                    } else {
+                        "Their ${countOf(resultCount ?: 0, "recorded result")} will be re-graded with the corrected details."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             Button(
                 onClick = {
                     onConfirm(
@@ -173,7 +205,7 @@ fun RegisterAthleteSheet(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = SportOrange)
             ) {
-                Text("Register Athlete", fontWeight = FontWeight.Bold)
+                Text(if (isEdit) "Save Changes" else "Register Athlete", fontWeight = FontWeight.Bold)
             }
         }
     }

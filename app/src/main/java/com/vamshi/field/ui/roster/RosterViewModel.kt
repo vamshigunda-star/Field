@@ -11,6 +11,9 @@ import com.vamshi.field.domain.usecase.people.CreateGroupUseCase
 import com.vamshi.field.domain.usecase.people.DeleteGroupUseCase
 import com.vamshi.field.domain.usecase.people.ManageRosterUseCase
 import com.vamshi.field.domain.usecase.people.RegisterAthleteUseCase
+import com.vamshi.field.domain.usecase.people.RegradeFailedException
+import com.vamshi.field.domain.usecase.people.UpdateAthleteUseCase
+import com.vamshi.field.ui.util.countOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +54,12 @@ data class RosterUiState(
     val allAthletes: List<Individual> = emptyList(),
     val showAddGroupDialog: Boolean = false,
     val showRegisterAthleteDialog: Boolean = false,
+    /** Athlete whose details are being corrected; null when the edit sheet is closed. */
+    val editingAthlete: Individual? = null,
+    /** Results that a change of DOB or sex would re-grade; null if unknown. */
+    val editAthleteResultCount: Int? = null,
+    /** Set after the details saved but re-grading failed, so the next save retries it. */
+    val editRegradePending: Boolean = false,
     val showAddToGroupDialog: Boolean = false,
     val showManageMembersDialog: String? = null, // Group ID
     val showDeleteAthleteConfirmation: String? = null,
@@ -106,6 +115,17 @@ sealed interface RosterAction {
         val email: String?,
         val medicalAlert: String?
     ) : RosterAction
+    data class OnEditAthlete(val id: String) : RosterAction
+    data object OnDismissEditAthlete : RosterAction
+    data class OnSaveAthleteEdits(
+        val id: String,
+        val firstName: String,
+        val lastName: String,
+        val dateOfBirth: Long,
+        val sex: BiologicalSex,
+        val email: String?,
+        val medicalAlert: String?
+    ) : RosterAction
     data object OnShowAddToGroupDialog : RosterAction
     data object OnDismissAddToGroupDialog : RosterAction
     data class OnShowManageMembersDialog(val groupId: String) : RosterAction
@@ -126,6 +146,7 @@ sealed interface RosterAction {
 class RosterViewModel @Inject constructor(
     private val peopleRepository: PeopleRepository,
     private val registerAthlete: RegisterAthleteUseCase,
+    private val updateAthlete: UpdateAthleteUseCase,
     private val createGroup: CreateGroupUseCase,
     private val deleteGroupUseCase: DeleteGroupUseCase,
     private val manageRoster: ManageRosterUseCase,
@@ -240,6 +261,11 @@ class RosterViewModel @Inject constructor(
             is RosterAction.OnShowRegisterAthleteDialog -> _uiState.update { it.copy(showRegisterAthleteDialog = true) }
             is RosterAction.OnDismissRegisterAthleteDialog -> _uiState.update { it.copy(showRegisterAthleteDialog = false) }
             is RosterAction.OnRegisterAthlete -> registerNewAthlete(action)
+            is RosterAction.OnEditAthlete -> requestEditAthlete(action.id)
+            is RosterAction.OnDismissEditAthlete -> _uiState.update {
+                it.copy(editingAthlete = null, editAthleteResultCount = null, editRegradePending = false)
+            }
+            is RosterAction.OnSaveAthleteEdits -> saveAthleteEdits(action)
             is RosterAction.OnShowAddToGroupDialog -> _uiState.update { it.copy(showAddToGroupDialog = true) }
             is RosterAction.OnDismissAddToGroupDialog -> _uiState.update { it.copy(showAddToGroupDialog = false) }
             is RosterAction.OnShowManageMembersDialog -> _uiState.update { it.copy(showManageMembersDialog = action.groupId) }
@@ -299,6 +325,53 @@ class RosterViewModel @Inject constructor(
                 medicalAlert = action.medicalAlert
             ).onFailure { e -> _uiState.update { it.copy(errorMessage = e.message) } }
             _uiState.update { it.copy(showRegisterAthleteDialog = false) }
+        }
+    }
+
+    private fun requestEditAthlete(id: String) {
+        val athlete = _uiState.value.allAthletes.find { it.id == id } ?: return
+        viewModelScope.launch {
+            // Counted up front so the sheet can say how many results a DOB/sex fix will re-grade.
+            val count = runCatching { countAthleteResults(id) }.getOrNull()
+            _uiState.update {
+                it.copy(editingAthlete = athlete, editAthleteResultCount = count, editRegradePending = false)
+            }
+        }
+    }
+
+    private fun saveAthleteEdits(action: RosterAction.OnSaveAthleteEdits) {
+        viewModelScope.launch {
+            updateAthlete(
+                id = action.id,
+                firstName = action.firstName,
+                lastName = action.lastName,
+                dateOfBirth = action.dateOfBirth,
+                sex = action.sex,
+                email = action.email,
+                medicalAlert = action.medicalAlert,
+                forceRegrade = _uiState.value.editRegradePending
+            ).onSuccess { outcome ->
+                val regraded = if (outcome.regradedResults > 0) {
+                    " · ${countOf(outcome.regradedResults, "result")} re-graded"
+                } else ""
+                _uiState.update {
+                    it.copy(
+                        editingAthlete = null,
+                        editAthleteResultCount = null,
+                        editRegradePending = false,
+                        userMessage = "${outcome.athlete.fullName} updated$regraded"
+                    )
+                }
+            }.onFailure { e ->
+                // The sheet stays open. After a re-grade failure the details are already saved,
+                // so the next save must force the re-grade rather than see "nothing changed".
+                _uiState.update {
+                    it.copy(
+                        errorMessage = e.message ?: "Couldn't save the athlete's details",
+                        editRegradePending = it.editRegradePending || e is RegradeFailedException
+                    )
+                }
+            }
         }
     }
 

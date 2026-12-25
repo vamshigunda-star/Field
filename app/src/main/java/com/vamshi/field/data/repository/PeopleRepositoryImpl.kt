@@ -36,6 +36,16 @@ class PeopleRepositoryImpl @Inject constructor(
         dao.insertIndividual(individual.toEntity())
     }
 
+    override suspend fun updateIndividual(individual: Individual) {
+        val existing = dao.getIndividualById(individual.id)
+            ?: throw IllegalArgumentException("Athlete not found")
+        // The domain model doesn't carry createdAt or isDeleted; toEntity() would stamp
+        // createdAt = now and revive a soft-deleted row, so both come from the stored row.
+        dao.updateIndividual(
+            individual.toEntity(createdAt = existing.createdAt).copy(isDeleted = existing.isDeleted)
+        )
+    }
+
     override suspend fun deleteIndividual(individual: Individual) {
         dao.deleteIndividual(individual.toEntity())
     }

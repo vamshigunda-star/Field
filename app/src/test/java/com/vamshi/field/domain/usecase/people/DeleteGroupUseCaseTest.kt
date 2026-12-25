@@ -77,6 +77,7 @@ class DeleteGroupUseCaseTest {
         override fun searchIndividuals(query: String): Flow<List<Individual>> = emptyFlow()
         override suspend fun getIndividualById(id: String): Individual? = null
         override suspend fun insertIndividual(individual: Individual) {}
+        override suspend fun updateIndividual(individual: Individual) {}
         override suspend fun deleteIndividual(individual: Individual) {}
         override fun getIndividualsInGroup(groupId: String): Flow<List<Individual>> = emptyFlow()
         override fun getGroupsForIndividual(individualId: String): Flow<List<Group>> = emptyFlow()

@@ -48,6 +48,11 @@ class FakePeopleRepository : PeopleRepository {
         individuals.value = individuals.value.filterNot { it.id == individual.id } + individual
     }
 
+    override suspend fun updateIndividual(individual: Individual) {
+        require(individuals.value.any { it.id == individual.id }) { "Athlete not found" }
+        individuals.value = individuals.value.map { if (it.id == individual.id) individual else it }
+    }
+
     override suspend fun deleteIndividual(individual: Individual) {
         individuals.value = individuals.value.filterNot { it.id == individual.id }
         membership.value = membership.value.mapValues { (_, ids) -> ids - individual.id }

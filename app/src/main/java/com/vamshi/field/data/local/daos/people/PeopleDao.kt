@@ -11,8 +11,15 @@ interface PeopleDao {
 
     // --- INDIVIDUALS ---
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // ABORT, never REPLACE. SQLite resolves a REPLACE conflict by deleting the existing row,
+    // and that delete fires ON DELETE CASCADE on group_members and test_results — re-saving an
+    // athlete this way silently erased every result they had. Edits go through updateIndividual.
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertIndividual(individual: IndividualEntity)
+
+    /** In-place UPDATE: no delete, so no cascade. Returns rows changed (0 = no such athlete). */
+    @Update
+    suspend fun updateIndividual(individual: IndividualEntity): Int
 
     @Delete
     suspend fun deleteIndividual(individual: IndividualEntity)

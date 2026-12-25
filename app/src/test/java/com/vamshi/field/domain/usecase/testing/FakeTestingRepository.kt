@@ -89,6 +89,18 @@ class FakeTestingRepository : TestingRepository {
         }
     }
 
+    /** Set to make the next [saveResults] throw. */
+    var saveResultsFailure: Exception? = null
+
+    override suspend fun saveResults(results: List<TestResult>) {
+        saveResultsFailure?.let { throw it }
+        results.forEach { saveResult(it) }
+    }
+
+    fun givenResults(vararg result: TestResult) {
+        results.value = results.value + result
+    }
+
     override fun getHistoryForTest(individualId: String, testId: String): Flow<List<TestResult>> =
         results.map { list -> list.filter { it.individualId == individualId && it.testId == testId } }
 

@@ -18,6 +18,12 @@ interface PeopleRepository {
 
     suspend fun insertIndividual(individual: Individual)
 
+    /**
+     * Updates an existing athlete in place. Never deletes the row, so their results and group
+     * memberships stay. Throws [IllegalArgumentException] if no athlete has this id.
+     */
+    suspend fun updateIndividual(individual: Individual)
+
     suspend fun deleteIndividual(individual: Individual)
 
     // --- Groups ---

@@ -32,6 +32,9 @@ interface TestingRepository {
     // --- Results ---
     suspend fun saveResult(result: TestResult)
 
+    /** Writes many results by id in one transaction, updating rows that exist (no delete). */
+    suspend fun saveResults(results: List<TestResult>)
+
     fun getHistoryForTest(individualId: String, testId: String): Flow<List<TestResult>>
 
     fun getEventResults(eventId: String): Flow<List<TestResult>>

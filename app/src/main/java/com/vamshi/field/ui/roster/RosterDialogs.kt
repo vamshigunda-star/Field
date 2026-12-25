@@ -27,6 +27,20 @@ fun RosterDialogs(
         )
     }
 
+    uiState.editingAthlete?.let { athlete ->
+        // Keyed so opening a different athlete re-seeds the form instead of reusing its state.
+        key(athlete.id) {
+            RegisterAthleteSheet(
+                initial = athlete,
+                resultCount = uiState.editAthleteResultCount,
+                onDismiss = { onAction(RosterAction.OnDismissEditAthlete) },
+                onConfirm = { first, last, dob, sex, email, med ->
+                    onAction(RosterAction.OnSaveAthleteEdits(athlete.id, first, last, dob, sex, email, med))
+                }
+            )
+        }
+    }
+
     if (uiState.showAddToGroupDialog) {
         AddToGroupSelectionSheet(
             groups = uiState.groups,

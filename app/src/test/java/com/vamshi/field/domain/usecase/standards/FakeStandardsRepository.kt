@@ -62,7 +62,10 @@ class FakeStandardsRepository : StandardsRepository {
         sex: BiologicalSex,
         age: Double,
         score: Double
-    ): NormReference? = null
+    ): NormReference? = normResolver?.invoke(testId, sex, age, score)
+
+    /** Answers [getNormResult]; null (the default) means no norm row matches. */
+    var normResolver: ((testId: String, sex: BiologicalSex, age: Double, score: Double) -> NormReference?)? = null
 
     override suspend fun getNormBandsForAthleteTest(
         testId: String,
