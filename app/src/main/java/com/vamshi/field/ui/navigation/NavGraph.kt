@@ -54,6 +54,7 @@ import com.vamshi.field.ui.testlibrary.TestLibraryScreen
 
 private const val OPEN_EVENT_ID = "open_event_id"
 private const val OPEN_EVENT_GROUP_ID = "open_event_group_id"
+private const val OPEN_ATHLETE_ID = "open_athlete_id"
 
 private val MainTabRoutes = setOf(
     Screen.Dashboard.route,
@@ -176,8 +177,11 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                 onNavigateToHowToUse = { navController.navigate(Screen.HowToUse.route) },
                 onNavigateToHistory = { navController.navigate(Screen.EventHistory.route) },
-                onNavigateToAthlete = { athleteId ->
-                    navController.navigate(Screen.AthleteDashboard.createRoute(athleteId))
+                onNavigateToAthleteStats = { athleteId ->
+                    // The Reports tab itself, so the bottom bar shows Reports and Back goes Home;
+                    // the athlete rides along like the grid's OPEN_EVENT_ID hand-off.
+                    navController.navigateToTab(Screen.Report.route)
+                    navController.currentBackStackEntry?.savedStateHandle?.set(OPEN_ATHLETE_ID, athleteId)
                 }
             )
         }
@@ -315,6 +319,7 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
             // bottom-nav identity and is compared literally.
             val openEventId by entry.savedStateHandle.getStateFlow<String?>(OPEN_EVENT_ID, null).collectAsState()
             val openEventGroupId by entry.savedStateHandle.getStateFlow<String?>(OPEN_EVENT_GROUP_ID, null).collectAsState()
+            val openAthleteId by entry.savedStateHandle.getStateFlow<String?>(OPEN_ATHLETE_ID, null).collectAsState()
 
             ReportScreen(
                 showNavigationIcon = navController.rememberShowBack(entry),
@@ -323,6 +328,8 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
                     entry.savedStateHandle.remove<String>(OPEN_EVENT_ID)
                     entry.savedStateHandle.remove<String>(OPEN_EVENT_GROUP_ID)
                 },
+                openAthleteRequest = openAthleteId,
+                onOpenAthleteRequestConsumed = { entry.savedStateHandle.remove<String>(OPEN_ATHLETE_ID) },
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToGroup = { groupId ->
                     navController.navigate(Screen.GroupOverview.createRoute(groupId))

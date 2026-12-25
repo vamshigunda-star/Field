@@ -1,5 +1,16 @@
 package com.vamshi.field.ui.dashboard
 
+import com.vamshi.field.ui.dashboard.components.TestModeCornerArt
+import com.vamshi.field.ui.dashboard.components.TestModeArt
+import com.vamshi.field.ui.dashboard.components.QuickActionGlyph
+import com.vamshi.field.ui.dashboard.components.QuickActionCornerArt
+import com.vamshi.field.ui.dashboard.components.QuickAction
+import androidx.compose.material.icons.filled.SportsGymnastics
+import androidx.compose.material.icons.filled.SportsHandball
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.vamshi.field.ui.theme.primaryText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -13,7 +24,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
@@ -87,7 +97,7 @@ fun DashboardScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToHowToUse: () -> Unit,
     onNavigateToHistory: () -> Unit = {},
-    onNavigateToAthlete: (athleteId: String) -> Unit = {},
+    onNavigateToAthleteStats: (athleteId: String) -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -110,7 +120,7 @@ fun DashboardScreen(
                 DashboardAction.OnSettingsClick -> onNavigateToSettings()
                 DashboardAction.OnHowToUseClick -> onNavigateToHowToUse()
                 DashboardAction.OnHistoryClick -> onNavigateToHistory()
-                is DashboardAction.OnOpenAthleteClick -> onNavigateToAthlete(it.athleteId)
+                is DashboardAction.OnOpenAthleteClick -> onNavigateToAthleteStats(it.athleteId)
                 else -> viewModel.onAction(it)
             }
         }
@@ -201,6 +211,7 @@ fun DashboardContent(
                             title = "Individual Test",
                             subtitle = "One athlete, with norms",
                             icon = Icons.Default.Person,
+                            art = TestModeArt.INDIVIDUAL,
                             tint = SportBlue,
                             tileColor = BlueIconBg,
                             onClick = { onAction(DashboardAction.OnIndividualTestClick) },
@@ -210,6 +221,7 @@ fun DashboardContent(
                             title = "Quick Test",
                             subtitle = "No roster needed",
                             icon = Icons.Default.Bolt,
+                            art = TestModeArt.QUICK,
                             tint = SportOrange,
                             tileColor = PeachIconBg,
                             onClick = { onAction(DashboardAction.OnQuickTestClick) },
@@ -239,7 +251,7 @@ fun DashboardContent(
                 }
                 item(key = "qa_roster") {
                     QuickActionCard(
-                        icon = Icons.Default.Group,
+                        action = QuickAction.ROSTER,
                         label = "Roster",
                         tint = SportBlue,
                         iconBg = BlueIconBg,
@@ -248,7 +260,7 @@ fun DashboardContent(
                 }
                 item(key = "qa_tests") {
                     QuickActionCard(
-                        icon = Icons.AutoMirrored.Filled.LibraryBooks,
+                        action = QuickAction.TESTS_LIBRARY,
                         label = "Tests Library",
                         tint = SportOrange,
                         iconBg = PeachIconBg,
@@ -257,7 +269,7 @@ fun DashboardContent(
                 }
                 item(key = "qa_recommendations") {
                     QuickActionCard(
-                        icon = Icons.Default.Recommend,
+                        action = QuickAction.RECOMMENDATIONS,
                         label = "Recommendations",
                         tint = SportOrange,
                         iconBg = PeachIconBg,
@@ -266,7 +278,7 @@ fun DashboardContent(
                 }
                 item(key = "qa_history") {
                     QuickActionCard(
-                        icon = Icons.Default.History,
+                        action = QuickAction.HISTORY,
                         label = "History",
                         tint = SportBlue,
                         iconBg = BlueIconBg,
@@ -359,7 +371,7 @@ private fun GroupTestingHeroCard(onClick: () -> Unit) {
             .clip(shape)
             .clickable(onClickLabel = "Start a group testing session", onClick = onClick)
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 6.dp)
@@ -368,25 +380,35 @@ private fun GroupTestingHeroCard(onClick: () -> Unit) {
                 .background(face)
         ) {
             TrackLanes(modifier = Modifier.matchParentSize())
+            // The art scales with the card instead of being a fixed 150dp block: on a 360dp phone
+            // the fixed block sat over "Testing". The text keeps clear of it (artGutter) and the
+            // title steps its size down rather than running underneath.
+            val artWidth = (maxWidth * 0.40f).coerceIn(104.dp, 150.dp)
+            // Art is inset 10dp from the edge and the text 20dp, so this leaves a 6dp gap.
+            val artGutter = artWidth - 4.dp
             HeroIllustration(
+                width = artWidth,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 10.dp, end = 10.dp)
             )
             Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp)) {
+                val titleStyle = MaterialTheme.typography.headlineSmall
                 Text(
                     "Group Testing",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = titleStyle,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
-                    maxLines = 1
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = titleStyle.fontSize),
+                    modifier = Modifier.padding(end = artGutter)
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Launch a live testing session",
                     style = MaterialTheme.typography.bodyLarge,
                     color = Color.White,
-                    modifier = Modifier.padding(end = 40.dp)
+                    modifier = Modifier.padding(end = artGutter)
                 )
                 Spacer(Modifier.height(22.dp))
                 StartSessionButton(lip = rim, onClick = onClick)
@@ -422,13 +444,6 @@ private fun StartSessionButton(lip: Color, onClick: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
-                )
-                Spacer(Modifier.width(10.dp))
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = TextPrimary,
-                    modifier = Modifier.size(22.dp)
                 )
             }
         }
@@ -470,22 +485,21 @@ private fun TrackLanes(modifier: Modifier = Modifier) {
 }
 
 /**
- * A cream stopwatch and whistle with dark outlines, a small runner on the track, and yellow
+ * A cream stopwatch and whistle with dark outlines, three athletes mid-test (a runner, a
+ * jumper and a thrower: the sprint, jump and throw tests a session records) and yellow
  * sparkles. Brand and decoration colours only, never zone colours.
+ *
+ * Laid out on a 150 × 112 grid that scales to [width], so the figures shrink with the art.
  */
 @Composable
-private fun HeroIllustration(modifier: Modifier = Modifier) {
+private fun HeroIllustration(width: Dp, modifier: Modifier = Modifier) {
     val outline = lerp(SportOrange, Color.Black, 0.52f)
-    Box(modifier = modifier.size(width = 150.dp, height = 112.dp)) {
-        Icon(
-            Icons.AutoMirrored.Filled.DirectionsRun,
-            contentDescription = null,
-            tint = HeroCream,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 6.dp)
-                .size(26.dp)
-        )
+    val unit = width / 150f
+    Box(modifier = modifier.size(width = width, height = unit * 112f)) {
+        // The figures run down a diagonal on the art's open left side, clear of the stopwatch.
+        HeroFigure(Icons.AutoMirrored.Filled.DirectionsRun, x = 0f, y = 4f, size = 26f, unit = unit)
+        HeroFigure(Icons.Default.SportsHandball, x = 22f, y = 40f, size = 24f, unit = unit)
+        HeroFigure(Icons.Default.SportsGymnastics, x = 2f, y = 80f, size = 26f, unit = unit)
         Canvas(Modifier.matchParentSize()) {
             val u = size.width / 150f            // 1 unit = 1/150 of the box width
             val line = 2.2.dp.toPx()
@@ -547,7 +561,7 @@ private fun HeroIllustration(modifier: Modifier = Modifier) {
             // Sparkles and rays.
             star(70 * u, 22 * u, 6 * u, HeroSpark)
             star(144 * u, 96 * u, 5 * u, HeroSpark)
-            star(52 * u, 54 * u, 3.5f * u, HeroCream)
+            star(50 * u, 30 * u, 3.5f * u, HeroCream)
             val ray = HeroSpark
             drawLine(ray, Offset(138 * u, 20 * u), Offset(146 * u, 12 * u), line, StrokeCap.Round)
             drawLine(ray, Offset(142 * u, 32 * u), Offset(150 * u, 30 * u), line, StrokeCap.Round)
@@ -556,12 +570,30 @@ private fun HeroIllustration(modifier: Modifier = Modifier) {
     }
 }
 
-/** Individual / Quick test: a tinted icon tile, an arrow, a title and one line. */
+/** One cream athlete on [HeroIllustration]'s 150-unit grid. */
+@Composable
+private fun BoxScope.HeroFigure(icon: ImageVector, x: Float, y: Float, size: Float, unit: Dp) {
+    Icon(
+        icon,
+        contentDescription = null,
+        tint = HeroCream,
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .offset(x = unit * x, y = unit * y)
+            .size(unit * size)
+    )
+}
+
+/**
+ * Individual / Quick test: a centred icon tile, title and one line, like the Quick Actions below,
+ * with a small drawing of what the mode is for in the top-right corner ([TestModeCornerArt]).
+ */
 @Composable
 private fun TestModeCard(
     title: String,
     subtitle: String,
     icon: ImageVector,
+    art: TestModeArt,
     tint: Color,
     tileColor: Color,
     onClick: () -> Unit,
@@ -586,41 +618,49 @@ private fun TestModeCard(
                 .clip(shape)
                 .background(surface)
         ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
+            TestModeCornerArt(
+                mode = art,
+                accent = tint,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 10.dp, end = 10.dp)
+                    .size(42.dp)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .background(tileColor, RoundedCornerShape(14.dp)),
+                        .size(52.dp)
+                        .background(tileColor, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
                 }
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                Spacer(Modifier.height(12.dp))
+                val titleStyle = MaterialTheme.typography.titleMedium
+                Text(
+                    title,
+                    style = titleStyle,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    // "Individual Test" was ellipsized on a 360dp phone; it shrinks to fit instead.
+                    autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = titleStyle.fontSize)
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
                 )
             }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2
-            )
-        }
         }
     }
 }
@@ -656,7 +696,7 @@ private fun InsightsRow(
             }
         }
         InsightCard(
-            title = "Athlete Radar",
+            title = "Athlete Stats",
             titleIcon = null,
             badge = radar?.athleteName?.substringBefore(' '),
             warm = false,
@@ -1008,9 +1048,14 @@ internal fun shortAxisLabel(axis: RadarAxisScore): String {
     return if (first.length <= 9) first else first.take(7) + "."
 }
 
+/**
+ * A quick action: a tinted circle holding a two-part glyph, the label, and a small line
+ * drawing in the top-right corner (see [QuickActionCornerArt]). The art sits behind the
+ * content and is decoration only, so the card still reads as icon + label.
+ */
 @Composable
 private fun QuickActionCard(
-    icon: ImageVector,
+    action: QuickAction,
     label: String,
     tint: Color,
     iconBg: Color,
@@ -1019,45 +1064,57 @@ private fun QuickActionCard(
 ) {
     Card(
         modifier = modifier
-            .height(104.dp)
+            .height(112.dp)
             .pressInteraction(
                 shape = RoundedCornerShape(24.dp),
                 baseElevation = 1.dp,
                 onClick = onClick
-            ),
+            )
+            .semantics(mergeDescendants = true) {},
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
+        Box(Modifier.fillMaxSize()) {
+            QuickActionCornerArt(
+                action = action,
+                accent = tint,
+                // Top-right, beside the circle: the one corner the label never reaches, so the
+                // whole drawing fits inside the card at full strength.
                 modifier = Modifier
-                    .size(48.dp)
-                    .background(iconBg, shape = CircleShape),
-                contentAlignment = Alignment.Center
+                    .align(Alignment.TopEnd)
+                    .padding(top = 10.dp, end = 10.dp)
+                    .size(42.dp)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    icon,
-                    contentDescription = label,
-                    tint = tint,
-                    modifier = Modifier.size(26.dp)
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .background(iconBg, shape = CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    QuickActionGlyph(action = action, tint = tint, circle = iconBg, size = 28.dp)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                val labelStyle = MaterialTheme.typography.labelMedium
+                Text(
+                    label,
+                    style = labelStyle,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    // "Recommendations" outgrows a 360dp card at large font sizes: shrink, don't clip.
+                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = labelStyle.fontSize)
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface
-            )
         }
     }
 }

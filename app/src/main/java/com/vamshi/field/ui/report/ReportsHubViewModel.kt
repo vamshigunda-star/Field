@@ -76,6 +76,8 @@ sealed interface ReportsHubAction {
     /** Open Event Report on a specific event — sent when a coach finishes testing. */
     data class OpenEvent(val eventId: String, val groupId: String) : ReportsHubAction
     data class SelectAthlete(val id: String) : ReportsHubAction
+    /** Open Athlete Profile on a specific athlete — sent by Home's Athlete Stats card. */
+    data class OpenAthlete(val athleteId: String) : ReportsHubAction
     data class SelectEvent(val eventId: String, val groupId: String) : ReportsHubAction
     data class SelectEventTest(val testId: String) : ReportsHubAction
     data object OnOpenSwitcher : ReportsHubAction
@@ -196,6 +198,11 @@ class ReportsHubViewModel @Inject constructor(
                 savedStateHandle[KEY_SELECTED_TAB] = ReportsHubTab.EVENT_REPORT.name
                 _uiState.update { it.copy(selectedTab = ReportsHubTab.EVENT_REPORT) }
                 loadEvent(action.eventId, action.groupId)
+            }
+            is ReportsHubAction.OpenAthlete -> {
+                savedStateHandle[KEY_SELECTED_TAB] = ReportsHubTab.ATHLETE_PROFILE.name
+                _uiState.update { it.copy(selectedTab = ReportsHubTab.ATHLETE_PROFILE) }
+                loadAthlete(action.athleteId)
             }
             is ReportsHubAction.SelectAthlete -> loadAthlete(action.id)
             is ReportsHubAction.SelectEvent -> loadEvent(action.eventId, action.groupId)

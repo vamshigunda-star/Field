@@ -91,6 +91,9 @@ fun ReportScreen(
     // eventId to groupId: open Event Report on this event (set when a coach finishes testing).
     openEventRequest: Pair<String, String>? = null,
     onOpenEventRequestConsumed: () -> Unit = {},
+    // Open Athlete Profile on this athlete (set by Home's Athlete Stats card).
+    openAthleteRequest: String? = null,
+    onOpenAthleteRequestConsumed: () -> Unit = {},
     viewModel: ReportsHubViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -99,6 +102,13 @@ fun ReportScreen(
         openEventRequest?.let { (eventId, groupId) ->
             viewModel.onAction(ReportsHubAction.OpenEvent(eventId, groupId))
             onOpenEventRequestConsumed()
+        }
+    }
+
+    LaunchedEffect(openAthleteRequest) {
+        openAthleteRequest?.let { athleteId ->
+            viewModel.onAction(ReportsHubAction.OpenAthlete(athleteId))
+            onOpenAthleteRequestConsumed()
         }
     }
     
