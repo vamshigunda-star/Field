@@ -31,6 +31,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.vamshi.field.domain.model.standards.FitnessTest
 import com.vamshi.field.domain.model.standards.RecommendationCategory
 import com.vamshi.field.ui.theme.FieldMotion
+import com.vamshi.field.ui.theme.getCategoryVisual
 import com.vamshi.field.ui.components.AppTopBar
 import com.vamshi.field.ui.components.CategoryDescription
 import com.vamshi.field.ui.components.testing.CategoryAccordionHeader
@@ -260,13 +261,33 @@ private fun RecommendationsBody(
 
             item(key = "category_${category.id}") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CategoryAccordionHeader(
-                        name = category.name,
-                        totalCount = tests?.size?.takeIf { isExpanded },
-                        isExpanded = isExpanded,
-                        onClick = { onToggleCategory(category) },
-                        subtitle = "Tap to view recommended tests".takeIf { !isExpanded }
-                    )
+                    // Docked inside an opaque card, exactly like the Test Library. Undocked, the
+                    // expanded header draws its shadow under a translucent tint, which reads as a
+                    // heavy grey slab.
+                    val accentColor = getCategoryVisual(category.name, null).accentColor
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isExpanded) {
+                                accentColor.copy(alpha = 0.35f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)
+                            }
+                        ),
+                        shadowElevation = if (isExpanded) 1.5.dp else 0.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CategoryAccordionHeader(
+                            name = category.name,
+                            totalCount = tests?.size?.takeIf { isExpanded },
+                            isExpanded = isExpanded,
+                            onClick = { onToggleCategory(category) },
+                            subtitle = "Tap to view recommended tests".takeIf { !isExpanded },
+                            isDocked = true
+                        )
+                    }
 
                     AnimatedVisibility(
                         visible = isExpanded,
