@@ -15,6 +15,8 @@ sealed interface SettingsAction {
     object NavigateBack : SettingsAction
     /** Nav-only: handled by the screen, ignored by the ViewModel. */
     object OpenHowToUse : SettingsAction
+    /** Nav-only: replays the interactive app tour. Handled by the screen, ignored by the ViewModel. */
+    object StartTour : SettingsAction
 }
 
 data class SettingsUiState(

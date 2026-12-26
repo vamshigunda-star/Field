@@ -12,12 +12,22 @@ sealed class Screen(val route: String) {
     data object Roster : Screen("roster")
     data object TestLibrary : Screen("test_library")
     data object Recommendations : Screen("recommendations")
-    data object CreateEvent : Screen("create_event?recommendationId={recommendationId}&testIds={testIds}") {
-        /** [testIds] are pre-checked on arrival (the Tests Library's "Start Testing"). */
-        fun createRoute(recommendationId: String? = null, testIds: List<String> = emptyList()): String {
+    data object CreateEvent : Screen("create_event?recommendationId={recommendationId}&testIds={testIds}&groupId={groupId}&eventName={eventName}") {
+        /**
+         * [testIds] are pre-checked on arrival (the Tests Library's "Start Testing"); [groupId] and
+         * [eventName] pre-fill those fields (the app tour's practice event).
+         */
+        fun createRoute(
+            recommendationId: String? = null,
+            testIds: List<String> = emptyList(),
+            groupId: String? = null,
+            eventName: String? = null,
+        ): String {
             val params = buildList {
                 if (recommendationId != null) add("recommendationId=$recommendationId")
                 if (testIds.isNotEmpty()) add("testIds=${testIds.joinToString(",")}")
+                if (groupId != null) add("groupId=${android.net.Uri.encode(groupId)}")
+                if (eventName != null) add("eventName=${android.net.Uri.encode(eventName)}")
             }
             return "create_event" + if (params.isEmpty()) "" else "?" + params.joinToString("&")
         }

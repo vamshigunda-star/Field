@@ -66,6 +66,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.RestoreData -> handleRestoreData()
             is SettingsAction.NavigateBack -> Unit
             is SettingsAction.OpenHowToUse -> Unit
+            is SettingsAction.StartTour -> Unit
         }
     }
 

@@ -1,6 +1,8 @@
 package com.vamshi.field.di
 
 import com.vamshi.field.data.repository.PeopleRepositoryImpl
+import com.vamshi.field.data.storage.OnboardingPreferencesStore
+import com.vamshi.field.domain.repository.TourPreferencesRepository
 import com.vamshi.field.data.repository.RecommendationRepositoryImpl
 import com.vamshi.field.data.repository.ReportsRepositoryImpl
 import com.vamshi.field.data.repository.StandardsRepositoryImpl
@@ -50,4 +52,10 @@ abstract class RepositoryModule {
         recommendationRepositoryImpl: RecommendationRepositoryImpl
     ): RecommendationRepository
 
+
+    @Binds
+    @Singleton
+    abstract fun bindTourPreferencesRepository(
+        store: OnboardingPreferencesStore
+    ): TourPreferencesRepository
 }

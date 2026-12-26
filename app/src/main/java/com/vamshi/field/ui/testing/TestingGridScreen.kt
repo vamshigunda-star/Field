@@ -23,6 +23,11 @@ import com.vamshi.field.ui.components.AppTopBarSubtitleColor
 import com.vamshi.field.ui.components.InlineErrorBanner
 import kotlinx.coroutines.delay
 import com.vamshi.field.ui.components.FieldLoadingState
+import com.vamshi.field.ui.tour.LocalTourController
+import com.vamshi.field.ui.tour.TourSignal
+import com.vamshi.field.ui.tour.TourStep
+import com.vamshi.field.ui.tour.TourTargetId
+import com.vamshi.field.ui.tour.tourTarget
 
 @Composable
 fun TestingGridScreen(
@@ -39,8 +44,29 @@ fun TestingGridScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     // System back asks first, same as the top-bar arrow. Dialogs shown over the grid consume
-    // back themselves, so this only fires from the bare grid.
-    BackHandler { viewModel.onAction(TestingGridAction.OnRequestLeave) }
+    // back themselves, so this only fires from the bare grid. Off while the app tour shows this
+    // sample session: the tour's own Back steps out without a "Leave testing?" dialog.
+    val tourController = LocalTourController.current
+    val tourActive = tourController?.state?.isActive == true
+    BackHandler(enabled = !tourActive) { viewModel.onAction(TestingGridAction.OnRequestLeave) }
+
+    // App tour, on the practice event: pick the cell to fill, show its test, and report the save.
+    val tourStep = tourController?.state?.takeIf { it.isActive }?.currentStep
+    val reportAthleteId = tourController?.state?.demoTargets?.athleteId
+    val tourEntry = remember(uiState.gridData, reportAthleteId, tourActive) {
+        uiState.gridData?.takeIf { tourActive }?.let { tourEntryCell(it, reportAthleteId) }
+    }
+    val showsTourEntry = tourStep == TourStep.GRID_CAPTURE || tourStep == TourStep.ENTER_SCORE
+    LaunchedEffect(showsTourEntry, tourEntry?.second?.id) {
+        val testIndex = tourEntry?.let { (_, test) -> uiState.gridData?.tests?.indexOfFirst { it.id == test.id } } ?: -1
+        if (showsTourEntry && testIndex >= 0) viewModel.onAction(TestingGridAction.OnSelectTestTab(testIndex))
+    }
+    val entryResult = tourEntry?.let { (athlete, test) -> uiState.gridData?.resultByAthleteAndTest?.get(athlete.id to test.id) }
+    LaunchedEffect(entryResult) {
+        if (entryResult != null) tourController?.onSignal(TourSignal.ScoreSaved)
+    }
+    val keypadOpenOnTour = tourStep == TourStep.ENTER_SCORE && uiState.editingCell != null
+    LaunchedEffect(keypadOpenOnTour) { tourController?.onBlockingDialogShown(keypadOpenOnTour) }
 
     LaunchedEffect(uiState.leaveConfirmed) {
         if (uiState.leaveConfirmed) {
@@ -53,6 +79,8 @@ fun TestingGridScreen(
         uiState = uiState,
         eventId = viewModel.eventId,
         groupId = viewModel.groupId,
+        tourEntry = tourEntry?.takeIf { showsTourEntry }?.let { (athlete, test) -> athlete.id to test.id },
+        interceptTourEntry = tourStep == TourStep.ENTER_SCORE,
         onAction = { action ->
             Log.d("TestingGridScreen", "onAction triggered: $action")
             when (action) {
@@ -137,6 +165,8 @@ private fun TestingGridContent(
     uiState: TestingGridUiState,
     eventId: String,
     groupId: String,
+    tourEntry: Pair<String, String>? = null,
+    interceptTourEntry: Boolean = false,
     onAction: (TestingGridAction) -> Unit
 ) {
     var sessionSeconds by rememberSaveable { mutableIntStateOf(0) }
@@ -165,11 +195,13 @@ private fun TestingGridContent(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { onAction(TestingGridAction.OnNavigateToLeaderboard(eventId, groupId, "event")) }) {
-                        Icon(Icons.Default.Leaderboard, contentDescription = "Leaderboard")
-                    }
-                    IconButton(onClick = { onAction(TestingGridAction.OnNavigateToGroupReport(eventId, groupId)) }) {
-                        Icon(Icons.Default.Assessment, contentDescription = "Session Report")
+                    Row(modifier = Modifier.tourTarget(TourTargetId.TESTING_GRID_TOOLBAR)) {
+                        IconButton(onClick = { onAction(TestingGridAction.OnNavigateToLeaderboard(eventId, groupId, "event")) }) {
+                            Icon(Icons.Default.Leaderboard, contentDescription = "Leaderboard")
+                        }
+                        IconButton(onClick = { onAction(TestingGridAction.OnNavigateToGroupReport(eventId, groupId)) }) {
+                            Icon(Icons.Default.Assessment, contentDescription = "Session Report")
+                        }
                     }
                 }
             )
@@ -217,6 +249,7 @@ private fun TestingGridContent(
                     Button(
                         onClick = { onAction(TestingGridAction.OnRequestSaveSession) },
                         modifier = Modifier
+                            .tourTarget(TourTargetId.TESTING_GRID_FINISH)
                             .fillMaxWidth()
                             .height(52.dp),
                         enabled = hasResults,
@@ -257,7 +290,7 @@ private fun TestingGridContent(
                     message = uiState.errorMessage,
                     onDismiss = { onAction(TestingGridAction.OnDismissError) }
                 )
-                else -> LiveEntryPhase(uiState, eventId, groupId, onAction, PaddingValues(0.dp))
+                else -> LiveEntryPhase(uiState, eventId, groupId, onAction, PaddingValues(0.dp), tourEntry, interceptTourEntry)
             }
         }
     }

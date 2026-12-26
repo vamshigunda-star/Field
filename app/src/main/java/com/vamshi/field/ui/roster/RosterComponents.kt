@@ -16,6 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.vamshi.field.ui.tour.TourTargetId
+import com.vamshi.field.ui.tour.tourTarget
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -364,8 +367,14 @@ fun ModernAthleteCard(
 @Composable
 fun GroupsTabContent(
     uiState: RosterUiState,
-    onAction: (RosterAction) -> Unit
+    onAction: (RosterAction) -> Unit,
+    tourGroupId: String? = null
 ) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(tourGroupId) {
+        val index = uiState.filteredGroups.indexOfFirst { it.id == tourGroupId }
+        if (index >= 0) listState.animateScrollToItem(index)
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         SearchBar(
             query = uiState.groupSearchQuery,
@@ -374,6 +383,7 @@ fun GroupsTabContent(
         )
 
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
@@ -389,7 +399,8 @@ fun GroupsTabContent(
                     onToggleExpansion = { onAction(RosterAction.OnToggleGroupExpansion(group.id)) },
                     onRemoveMember = { athleteId -> onAction(RosterAction.OnRemoveAthleteFromGroup(group.id, athleteId)) },
                     onAddMember = { onAction(RosterAction.OnShowManageMembersDialog(group.id)) },
-                    onDeleteGroup = { onAction(RosterAction.OnDeleteGroup(group)) }
+                    onDeleteGroup = { onAction(RosterAction.OnDeleteGroup(group)) },
+                    modifier = if (group.id == tourGroupId) Modifier.tourTarget(TourTargetId.ROSTER_GROUP_CARD) else Modifier
                 )
             }
             item { Spacer(modifier = Modifier.height(80.dp)) }
@@ -405,14 +416,15 @@ fun ModernGroupCard(
     onToggleExpansion: () -> Unit,
     onRemoveMember: (String) -> Unit,
     onAddMember: () -> Unit,
-    onDeleteGroup: () -> Unit
+    onDeleteGroup: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val rotation by animateFloatAsState(if (isExpanded) 90f else 0f)
     val isDark = isSystemInDarkTheme()
     var menuExpanded by remember { mutableStateOf(false) }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface,
         shadowElevation = 0.dp,

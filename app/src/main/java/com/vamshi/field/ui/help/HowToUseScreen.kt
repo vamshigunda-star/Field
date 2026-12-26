@@ -35,6 +35,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.ui.graphics.Color
+import com.vamshi.field.ui.theme.SportOrange
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -80,6 +84,8 @@ import com.vamshi.field.ui.theme.FieldTheme
 fun HowToUseScreen(
     onNavigateBack: () -> Unit,
     guides: List<Guide> = HowToUseGuides.all,
+    /** Starts the interactive tour on Home; the card is hidden when null (previews). */
+    onStartTour: (() -> Unit)? = null,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -109,9 +115,60 @@ fun HowToUseScreen(
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
+            if (onStartTour != null) {
+                item(key = "interactive_tour") {
+                    InteractiveTourCard(onClick = onStartTour)
+                }
+            }
             items(guides, key = { it.id }) { guide ->
                 GuideCard(guide = guide)
             }
+        }
+    }
+}
+
+/** The live, hands-on version of the guides below: walks the real screens with sample data. */
+@Composable
+private fun InteractiveTourCard(onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "Take Interactive Tour. A guided run through the real screens." },
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, SportOrange),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(SportOrange, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.TouchApp, contentDescription = null, tint = Color.White)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Take Interactive Tour",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    "Create an event, enter a score and read the results, on the real screens",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

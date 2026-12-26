@@ -2,6 +2,8 @@ package com.vamshi.field.data.storage
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
+import com.vamshi.field.domain.repository.TourPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -13,33 +15,58 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * SharedPreferences-backed reactive store for onboarding checklist state.
+ * SharedPreferences-backed reactive store for onboarding state: the Getting Started checklist
+ * and the interactive tour.
  */
 @Singleton
 class OnboardingPreferencesStore @Inject constructor(
     @ApplicationContext private val context: Context
-) {
+) : TourPreferencesRepository {
     companion object {
         private const val PREFS_NAME = "alearning_prefs"
         private const val KEY_GETTING_STARTED_DISMISSED = "getting_started_dismissed"
+        private const val KEY_TOUR_PROMPT_PENDING = "tour_prompt_pending"
+        private const val KEY_TOUR_COMPLETED = "tour_completed"
+        private const val KEY_TOUR_PRACTICE_EVENT_ID = "tour_practice_event_id"
     }
 
     private val prefs: SharedPreferences by lazy {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    fun observeGettingStartedDismissed(): Flow<Boolean> = callbackFlow {
-        trySend(prefs.getBoolean(KEY_GETTING_STARTED_DISMISSED, false))
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
-            if (changedKey == KEY_GETTING_STARTED_DISMISSED) {
-                trySend(prefs.getBoolean(KEY_GETTING_STARTED_DISMISSED, false))
+    fun observeGettingStartedDismissed(): Flow<Boolean> = observeBoolean(KEY_GETTING_STARTED_DISMISSED)
+
+    suspend fun setGettingStartedDismissed(dismissed: Boolean) = putBoolean(KEY_GETTING_STARTED_DISMISSED, dismissed)
+
+    override fun observeTourPromptPending(): Flow<Boolean> = observeBoolean(KEY_TOUR_PROMPT_PENDING)
+
+    override suspend fun setTourPromptPending(pending: Boolean) = putBoolean(KEY_TOUR_PROMPT_PENDING, pending)
+
+    override fun observeTourCompleted(): Flow<Boolean> = observeBoolean(KEY_TOUR_COMPLETED)
+
+    override suspend fun setTourCompleted(completed: Boolean) = putBoolean(KEY_TOUR_COMPLETED, completed)
+
+    override suspend fun getTourPracticeEventId(): String? =
+        withContext(Dispatchers.IO) { prefs.getString(KEY_TOUR_PRACTICE_EVENT_ID, null) }
+
+    override suspend fun setTourPracticeEventId(eventId: String?) {
+        withContext(Dispatchers.IO) {
+            prefs.edit {
+                if (eventId == null) remove(KEY_TOUR_PRACTICE_EVENT_ID) else putString(KEY_TOUR_PRACTICE_EVENT_ID, eventId)
             }
+        }
+    }
+
+    private fun observeBoolean(key: String): Flow<Boolean> = callbackFlow {
+        trySend(prefs.getBoolean(key, false))
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+            if (changedKey == key) trySend(prefs.getBoolean(key, false))
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }.distinctUntilChanged()
 
-    suspend fun setGettingStartedDismissed(dismissed: Boolean) = withContext(Dispatchers.IO) {
-        prefs.edit().putBoolean(KEY_GETTING_STARTED_DISMISSED, dismissed).apply()
+    private suspend fun putBoolean(key: String, value: Boolean) {
+        withContext(Dispatchers.IO) { prefs.edit { putBoolean(key, value) } }
     }
 }

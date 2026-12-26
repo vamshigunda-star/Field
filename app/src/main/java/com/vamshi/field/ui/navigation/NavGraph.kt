@@ -52,6 +52,8 @@ import com.vamshi.field.ui.testing.CreateEventScreen
 import com.vamshi.field.ui.testing.TestingGridScreen
 import com.vamshi.field.ui.testing.stopwatch.StopwatchScreen
 import com.vamshi.field.ui.testlibrary.TestLibraryScreen
+import com.vamshi.field.ui.tour.LocalTourController
+import com.vamshi.field.ui.tour.TourNavRequest
 
 private const val OPEN_EVENT_ID = "open_event_id"
 private const val OPEN_EVENT_GROUP_ID = "open_event_group_id"
@@ -69,6 +71,12 @@ private val MainTabRoutes = setOf(
 fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Modifier) {
     val authGateViewModel: AuthGateViewModel = hiltViewModel()
     val authGateState by authGateViewModel.state.collectAsState()
+    val tourController = LocalTourController.current
+    // From How to use Field or Settings: go Home, which starts the tour once its data is loaded.
+    val startTourFromAnywhere: () -> Unit = {
+        tourController?.requestStart()
+        navController.navigateToTab(Screen.Dashboard.route)
+    }
 
     // While the auth gate is resolving, show a full-screen spinner so we never
     // briefly flash the wrong destination.
@@ -298,7 +306,9 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
             route = Screen.CreateEvent.route,
             arguments = listOf(
                 navArgument("recommendationId") { type = NavType.StringType; nullable = true; defaultValue = null },
-                navArgument("testIds") { type = NavType.StringType; nullable = true; defaultValue = null }
+                navArgument("testIds") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("groupId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("eventName") { type = NavType.StringType; nullable = true; defaultValue = null }
             ),
             enterTransition = { slideInHorizontally(animationSpec = tween(200, easing = FastOutSlowInEasing)) { fullWidth -> fullWidth / 4 } + fadeIn(animationSpec = tween(200)) },
             exitTransition = { slideOutHorizontally(animationSpec = tween(200, easing = FastOutSlowInEasing)) { fullWidth -> -fullWidth / 4 } + fadeOut(animationSpec = tween(200)) },
@@ -521,14 +531,63 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
         composable(Screen.Settings.route) {
             SettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToHowToUse = { navController.navigate(Screen.HowToUse.route) }
+                onNavigateToHowToUse = { navController.navigate(Screen.HowToUse.route) },
+                onStartTour = startTourFromAnywhere
             )
         }
 
         composable(Screen.HowToUse.route) {
             HowToUseScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onStartTour = startTourFromAnywhere
             )
+        }
+    }
+}
+
+/**
+ * Performs a navigation the interactive tour asks for. Lives here so it can reuse the Reports
+ * hand-off key, the same one Home's Athlete Stats card uses.
+ */
+/** Screens the tour may leave the coach on mid-way; Skip pops them back to Home. */
+private val TOUR_DEMO_ROUTES = setOf(
+    Screen.CreateEvent.route,
+    Screen.TestingGrid.route,
+    Screen.AthleteTestDetail.route,
+)
+
+fun NavHostController.handleTourNavRequest(request: TourNavRequest) {
+    when (request) {
+        // A plain pop, not navigateToTab: saving the popped grid's state would keep its
+        // ViewModel alive in the background for nothing.
+        TourNavRequest.GoHome -> popBackStack(Screen.Dashboard.route, inclusive = false)
+        TourNavRequest.OpenRoster -> navigateToTab(Screen.Roster.route)
+        is TourNavRequest.OpenCreateEvent -> {
+            popBackStack(Screen.Dashboard.route, inclusive = false)
+            navigate(Screen.CreateEvent.createRoute(groupId = request.groupId, eventName = request.eventName)) {
+                launchSingleTop = true
+            }
+        }
+        is TourNavRequest.OpenTestingGrid -> {
+            // Back to the practice event's grid, over Home.
+            popBackStack(Screen.Dashboard.route, inclusive = false)
+            navigate(Screen.TestingGrid.createRoute(request.eventId, request.groupId)) {
+                launchSingleTop = true
+            }
+        }
+        is TourNavRequest.OpenReports -> {
+            navigateToTab(Screen.Report.route)
+            request.athleteId?.let { currentBackStackEntry?.savedStateHandle?.set(OPEN_ATHLETE_ID, it) }
+        }
+        is TourNavRequest.OpenTestDetail ->
+            navigate(Screen.AthleteTestDetail.createRoute(request.athleteId, request.testId)) {
+                launchSingleTop = true
+            }
+        TourNavRequest.LeaveDemoScreens -> {
+            // Popping directly, so the grid's "Leave testing?" dialog never appears.
+            if (currentDestination?.route in TOUR_DEMO_ROUTES) {
+                popBackStack(Screen.Dashboard.route, inclusive = false)
+            }
         }
     }
 }

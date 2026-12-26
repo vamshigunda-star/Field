@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,6 +52,7 @@ import androidx.compose.ui.platform.LocalLocale
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToHowToUse: () -> Unit,
+    onStartTour: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -61,6 +63,7 @@ fun SettingsScreen(
             when (action) {
                 SettingsAction.NavigateBack -> onNavigateBack()
                 SettingsAction.OpenHowToUse -> onNavigateToHowToUse()
+                SettingsAction.StartTour -> onStartTour()
                 else -> viewModel.onAction(action)
             }
         },
@@ -195,6 +198,16 @@ fun SettingsContent(
                         title = "How to use Field",
                         subtitle = "Short guides to adding athletes, recording tests and reading results",
                         onClick = { onAction(SettingsAction.OpenHowToUse) },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 80.dp, end = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    SettingsRow(
+                        icon = Icons.Outlined.TouchApp,
+                        title = "Replay Interactive Tour",
+                        subtitle = "Build a squad, run a practice event and read the results, on the real screens",
+                        onClick = { onAction(SettingsAction.StartTour) },
                     )
                 }
 

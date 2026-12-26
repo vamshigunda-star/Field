@@ -62,6 +62,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.vamshi.field.ui.athlete.AthleteBody
+import com.vamshi.field.ui.tour.LocalTourController
+import com.vamshi.field.ui.tour.TourStep
+import com.vamshi.field.ui.tour.TourTargetId
+import com.vamshi.field.ui.tour.tourTarget
 import com.vamshi.field.ui.athlete.AthleteDashboardUiState
 import com.vamshi.field.ui.components.AppFilterChip
 import com.vamshi.field.ui.components.AppTopBar
@@ -109,6 +113,21 @@ fun ReportScreen(
         openAthleteRequest?.let { athleteId ->
             viewModel.onAction(ReportsHubAction.OpenAthlete(athleteId))
             onOpenAthleteRequestConsumed()
+        }
+    }
+
+    // The app tour's Results steps read the athlete radar and test breakdown: make sure Athlete
+    // Profile is showing someone. The tour normally hands over its sample athlete through
+    // openAthleteRequest above; this covers a coach who deleted it.
+    val onZonesStep = LocalTourController.current?.state
+        ?.let { it.isActive && (it.currentStep == TourStep.READ_ZONES || it.currentStep == TourStep.TAP_TEST_ROW) } == true
+    LaunchedEffect(onZonesStep, uiState.athleteRoster.isNotEmpty()) {
+        if (!onZonesStep) return@LaunchedEffect
+        if (uiState.selectedTab != ReportsHubTab.ATHLETE_PROFILE) {
+            viewModel.onAction(ReportsHubAction.SelectTab(ReportsHubTab.ATHLETE_PROFILE))
+        }
+        if (uiState.selectedAthleteId == null && openAthleteRequest == null) {
+            uiState.athleteRoster.firstOrNull()?.let { (id, _) -> viewModel.onAction(ReportsHubAction.SelectAthlete(id)) }
         }
     }
     
@@ -333,10 +352,19 @@ private fun AthleteProfileTab(
                 errorMessage = uiState.errorMessage,
                 isExporting = uiState.isExporting
             )
+            val tourController = LocalTourController.current
+            val tourStep = tourController?.state?.takeIf { it.isActive }?.currentStep
             Box(Modifier.fillMaxSize()) {
                 AthleteBody(
                     uiState = athleteState,
                     padding = PaddingValues(0.dp),
+                    radarModifier = Modifier.tourTarget(TourTargetId.REPORTS_ATHLETE_RADAR),
+                    breakdownModifier = Modifier.tourTarget(TourTargetId.REPORTS_TEST_BREAKDOWN),
+                    scrollTo = when (tourStep) {
+                        TourStep.READ_ZONES -> com.vamshi.field.ui.athlete.AthleteBodyScrollTarget.RADAR
+                        TourStep.TAP_TEST_ROW -> com.vamshi.field.ui.athlete.AthleteBodyScrollTarget.BREAKDOWN
+                        else -> null
+                    },
                     onAction = { action ->
                         when (action) {
                             is com.vamshi.field.ui.athlete.AthleteDashboardAction.OnStartQuickTest -> {
@@ -344,7 +372,10 @@ private fun AthleteProfileTab(
                             }
                             is com.vamshi.field.ui.athlete.AthleteDashboardAction.OnNavigateToTest -> {
                                 val athleteId = uiState.selectedAthleteId
-                                if (!athleteId.isNullOrBlank() && action.testId.isNotBlank()) {
+                                // On the tour's breakdown step the tour opens the test itself.
+                                if (tourController?.onTargetTapped(TourTargetId.REPORTS_TEST_ROW, action.testId) == true) {
+                                    Unit
+                                } else if (!athleteId.isNullOrBlank() && action.testId.isNotBlank()) {
                                     onNavigateToTest(athleteId, action.testId)
                                 }
                             }

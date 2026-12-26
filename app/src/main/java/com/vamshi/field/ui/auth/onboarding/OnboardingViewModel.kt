@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vamshi.field.domain.model.auth.AuthError
 import com.vamshi.field.domain.model.auth.AuthResult
+import com.vamshi.field.domain.repository.TourPreferencesRepository
 import com.vamshi.field.domain.usecase.auth.OnboardingUseCase
 import com.vamshi.field.domain.usecase.auth.ValidateNameUseCase
 import com.vamshi.field.domain.usecase.auth.ValidationResult
@@ -18,7 +19,8 @@ import javax.inject.Inject
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val onboardingUseCase: OnboardingUseCase,
-    private val validateName: ValidateNameUseCase
+    private val validateName: ValidateNameUseCase,
+    private val tourPreferences: TourPreferencesRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OnboardingUiState())
@@ -58,6 +60,10 @@ class OnboardingViewModel @Inject constructor(
             )
             when (result) {
                 is AuthResult.Success -> {
+                    // Armed only here: a brand-new coach gets the tour offer on Home. Restoring a
+                    // backup or updating the app never sets it. Written before navigating so
+                    // Home reads it on its first frame.
+                    tourPreferences.setTourPromptPending(true)
                     _uiState.update { it.copy(isLoading = false, onboardingSuccess = true) }
                 }
                 is AuthResult.Failure -> {

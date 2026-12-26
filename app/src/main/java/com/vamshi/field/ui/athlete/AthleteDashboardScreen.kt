@@ -236,13 +236,23 @@ fun AthleteDashboardContent(
     }
 }
 
+/** A card the app tour scrolls [AthleteBody] to. */
+enum class AthleteBodyScrollTarget { RADAR, BREAKDOWN }
+
+// radarModifier / breakdownModifier are child-only modifiers (the app tour's spotlight), not the body's own.
+@Suppress("ModifierParameter")
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun AthleteBody(
     uiState: AthleteDashboardUiState,
     padding: PaddingValues,
     onAction: (AthleteDashboardAction) -> Unit,
-    headerContent: @Composable (() -> Unit)? = null
+    headerContent: @Composable (() -> Unit)? = null,
+    // Shared body (ReportScreen and the athlete dashboard): only the caller that wants the app
+    // tour's spotlight passes these, so the other screen never registers as its target.
+    radarModifier: Modifier = Modifier,
+    breakdownModifier: Modifier = Modifier,
+    scrollTo: AthleteBodyScrollTarget? = null
 ) {
     val data = uiState.data!!
     var perTestExpanded by rememberSaveable { mutableStateOf(false) }
@@ -260,6 +270,15 @@ fun AthleteBody(
     }
     val collapsedCount = if (activity == null || calculateWindowSizeClass(activity).widthSizeClass == WindowWidthSizeClass.Compact) 1 else 2
 
+    LaunchedEffect(scrollTo) {
+        val headerItems = if (headerContent != null) 1 else 0
+        when (scrollTo) {
+            AthleteBodyScrollTarget.RADAR -> listState.animateScrollToItem(headerItems)
+            AthleteBodyScrollTarget.BREAKDOWN -> listState.animateScrollToItem(headerItems + 1)
+            null -> Unit
+        }
+    }
+
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().padding(padding),
@@ -271,6 +290,7 @@ fun AthleteBody(
         }
 
         item {
+          Box(modifier = radarModifier) {
             CategoryRadarCard(
                 radarData = uiState.displayedRadar,
                 hasResults = data.tiles.isNotEmpty(),
@@ -282,6 +302,7 @@ fun AthleteBody(
                 timeline = uiState.radarTimeline,
                 onTimelineAction = onAction
             )
+          }
         }
 
         if (data.tiles.isEmpty()) {
@@ -308,6 +329,7 @@ fun AthleteBody(
             }
             item {
                 IndividualTestBreakdownCard(
+                    modifier = breakdownModifier,
                     tiles = data.tiles,
                     collapsedCount = collapsedCount,
                     expanded = perTestExpanded,

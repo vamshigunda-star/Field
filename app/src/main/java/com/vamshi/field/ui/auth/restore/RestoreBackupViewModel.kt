@@ -3,6 +3,7 @@ package com.vamshi.field.ui.auth.restore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vamshi.field.domain.model.auth.AuthResult
+import com.vamshi.field.domain.repository.TourPreferencesRepository
 import com.vamshi.field.domain.usecase.auth.CompleteRestoreUseCase
 import com.vamshi.field.domain.usecase.backup.ListAvailableBackupsUseCase
 import com.vamshi.field.domain.usecase.backup.RestoreDataUseCase
@@ -20,7 +21,8 @@ class RestoreBackupViewModel @Inject constructor(
     private val listAvailableBackupsUseCase: ListAvailableBackupsUseCase,
     private val restoreDataUseCase: RestoreDataUseCase,
     private val completeRestoreUseCase: CompleteRestoreUseCase,
-    private val rememberDriveAccountUseCase: RememberDriveAccountUseCase
+    private val rememberDriveAccountUseCase: RememberDriveAccountUseCase,
+    private val tourPreferences: TourPreferencesRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RestoreBackupUiState())
@@ -70,8 +72,11 @@ class RestoreBackupViewModel @Inject constructor(
             try {
                 restoreDataUseCase(backupId)
                 when (val result = completeRestoreUseCase()) {
-                    is AuthResult.Success ->
+                    is AuthResult.Success -> {
+                        // A returning coach knows the app: never offer them the first-run tour.
+                        tourPreferences.setTourPromptPending(false)
                         _uiState.update { it.copy(isRestoring = false, restoreSuccess = true) }
+                    }
                     is AuthResult.Failure ->
                         _uiState.update {
                             it.copy(

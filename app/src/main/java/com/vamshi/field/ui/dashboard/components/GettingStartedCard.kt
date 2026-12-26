@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vamshi.field.ui.theme.*
+import com.vamshi.field.ui.components.FieldOutlinedButton
 import com.vamshi.field.ui.components.FieldProgressBar
 
 data class GettingStartedStep(
@@ -40,7 +41,9 @@ fun GettingStartedCard(
     onNavigateToRoster: () -> Unit,
     onNavigateToTestLibrary: () -> Unit,
     onNavigateToCreateEvent: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Starts the interactive tour; the row is hidden when null (previews). */
+    onStartTour: (() -> Unit)? = null
 ) {
     val steps = listOf(
         GettingStartedStep(
@@ -158,6 +161,20 @@ fun GettingStartedCard(
             ) {
                 steps.forEach { step ->
                     StepRow(step = step)
+                }
+            }
+
+            if (onStartTour != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                FieldOutlinedButton(
+                    onClick = onStartTour,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Default.TouchApp, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Take Interactive Tour")
                 }
             }
         }

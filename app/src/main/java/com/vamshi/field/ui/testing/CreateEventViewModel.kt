@@ -86,6 +86,13 @@ internal fun CreateEventUiState.withDerived(): CreateEventUiState = copy(
 internal fun requestedTestSelection(requested: Set<String>, catalogIds: Set<String>): Set<String>? =
     if (catalogIds.isEmpty()) null else requested.filterTo(LinkedHashSet()) { it in catalogIds }
 
+/**
+ * The group a route asked to pre-select, once it is among [loadedGroupIds] and only the first
+ * time; null otherwise. A group deleted since the link was built is ignored.
+ */
+internal fun prefillGroupIdToApply(requested: String?, alreadyApplied: Boolean, loadedGroupIds: List<String>): String? =
+    requested?.takeIf { !alreadyApplied && it in loadedGroupIds }
+
 sealed interface CreateEventAction {
     data class SetEventName(val name: String) : CreateEventAction
     data class SelectGroup(val groupId: String) : CreateEventAction
@@ -135,12 +142,28 @@ class CreateEventViewModel @Inject constructor(
     private val requestedTestIds: Set<String> = parseIdListArg(savedStateHandle["testIds"])
     private var requestedTestsApplied = requestedTestIds.isEmpty()
 
+    /** Group to pre-select (the app tour's practice event) — applied once, when it has loaded. */
+    private val prefillGroupId: String? = savedStateHandle["groupId"]
+    private var prefillGroupApplied = prefillGroupId == null
+
     init {
+        savedStateHandle.get<String>("eventName")?.takeIf { it.isNotBlank() }?.let { name ->
+            _uiState.update { it.copy(eventName = name).withDerived() }
+        }
         viewModelScope.launch {
             combine(peopleRepository.getAllGroups(), peopleRepository.getGroupAthleteCounts()) { groups, counts ->
                 groups to counts
             }.collect { (groups, counts) ->
-                _uiState.update { it.copy(groups = groups, groupAthleteCounts = counts, isLoading = false).withDerived() }
+                _uiState.update { state ->
+                    val prefill = prefillGroupIdToApply(prefillGroupId, prefillGroupApplied, groups.map { it.id })
+                    if (prefill != null) prefillGroupApplied = true
+                    state.copy(
+                        groups = groups,
+                        groupAthleteCounts = counts,
+                        isLoading = false,
+                        selectedGroupId = prefill ?: state.selectedGroupId
+                    ).withDerived()
+                }
             }
         }
         viewModelScope.launch {

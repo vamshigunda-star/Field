@@ -57,6 +57,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
+import com.vamshi.field.ui.tour.TourTargetId
+import com.vamshi.field.ui.tour.tourTarget
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -80,6 +82,7 @@ import com.vamshi.field.domain.model.people.Individual
 import com.vamshi.field.domain.model.standards.FitnessTest
 import com.vamshi.field.domain.model.standards.TimingMode
 import com.vamshi.field.domain.model.testing.TestResult
+import com.vamshi.field.domain.usecase.testing.TestingGridData
 import com.vamshi.field.ui.theme.*
 import com.vamshi.field.ui.components.testing.TestInputSwitcher
 import com.vamshi.field.ui.theme.performanceZoneColors
@@ -115,23 +118,23 @@ fun TimingChoiceDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TimingOptionCard(
-                    title = "Individual Timer",
-                    description = "Dedicated timer for one athlete",
-                    icon = Icons.Default.Person,
+                    title = CaptureMethodCopy.INDIVIDUAL.title,
+                    description = CaptureMethodCopy.INDIVIDUAL.description,
+                    icon = CaptureMethodCopy.INDIVIDUAL.icon,
                     isSuggested = suggestedMode != TimingMode.GROUP_START,
                     onClick = onSelectIndividualStopwatch
                 )
                 TimingOptionCard(
-                    title = "Group / Heat Timer",
-                    description = "Mass start with split tap capture",
-                    icon = Icons.Default.Groups,
+                    title = CaptureMethodCopy.GROUP.title,
+                    description = CaptureMethodCopy.GROUP.description,
+                    icon = CaptureMethodCopy.GROUP.icon,
                     isSuggested = suggestedMode == TimingMode.GROUP_START,
                     onClick = onSelectGroupStopwatch
                 )
                 TimingOptionCard(
-                    title = "Manual Keypad Entry",
-                    description = "Type in pre-recorded score numbers",
-                    icon = Icons.Default.Edit,
+                    title = CaptureMethodCopy.MANUAL.title,
+                    description = CaptureMethodCopy.MANUAL.description,
+                    icon = CaptureMethodCopy.MANUAL.icon,
                     isSuggested = false,
                     onClick = onEnterManually
                 )
@@ -250,7 +253,11 @@ fun LiveEntryPhase(
     eventId: String,
     groupId: String,
     onAction: (TestingGridAction) -> Unit,
-    padding: PaddingValues
+    padding: PaddingValues,
+    /** The app tour's highlighted (athleteId, testId) cell, or null outside the tour. */
+    tourEntry: Pair<String, String>? = null,
+    /** On the tour's "enter a score" step: the highlighted cell always opens the keypad. */
+    interceptTourEntry: Boolean = false
 ) {
     val gridData = uiState.gridData ?: return
     if (gridData.tests.isEmpty()) return
@@ -265,6 +272,7 @@ fun LiveEntryPhase(
             }
         }
         
+        Column(modifier = Modifier.tourTarget(TourTargetId.TESTING_GRID_TABS)) {
         TestingProgressBanner(
             totalAthletes = gridData.students.size,
             testedAthletes = testedAthletesForCurrentTest,
@@ -304,6 +312,7 @@ fun LiveEntryPhase(
                 )
             }
         }
+        }
 
         // Athlete List for the Selected Test
         LazyColumn(
@@ -316,11 +325,14 @@ fun LiveEntryPhase(
                 val isFailed = (uiState.failedAction as? FailedGridAction.Save)?.let {
                     it.athlete.id == athlete.id && it.test.id == selectedTest.id
                 } == true
+                val isTourEntry = tourEntry == (athlete.id to selectedTest.id)
 
                 AthleteRow(
                     athlete = athlete,
                     test = selectedTest,
                     savedResult = savedResult,
+                    modifier = if (isTourEntry) Modifier.tourTarget(TourTargetId.TESTING_GRID_ENTRY_ROW) else Modifier,
+                    cellModifier = if (isTourEntry) Modifier.tourTarget(TourTargetId.TESTING_GRID_ENTRY_CELL) else Modifier,
                     isFailed = isFailed,
                     sideResults = if (selectedTest.isBilateral) {
                         gridData.resultBySide[Triple(athlete.id, selectedTest.id, BodySide.LEFT)] to
@@ -339,6 +351,11 @@ fun LiveEntryPhase(
                     },
                     onCellClick = { testToLog ->
                         Log.d("TestingGridComponents", "Cell clicked for athlete ${athlete.id}, test ${testToLog.id}")
+                        if (isTourEntry && interceptTourEntry) {
+                            // The tour never opens the stopwatch: its heats outlive the practice event.
+                            onAction(TestingGridAction.OnStartEditing(athlete, testToLog))
+                            return@AthleteRow
+                        }
                         val trialsLeft = testToLog.canUseStopwatch &&
                             (gridData.trialCount[athlete.id to testToLog.id] ?: 0) < testToLog.trialsPerAthlete
                         if (savedResult != null && !trialsLeft) {
@@ -352,7 +369,9 @@ fun LiveEntryPhase(
                         }
                     },
                     onCellLongPress = { testToLog ->
-                        if (savedResult != null) {
+                        if (isTourEntry && interceptTourEntry) {
+                            onAction(TestingGridAction.OnStartEditing(athlete, testToLog))
+                        } else if (savedResult != null) {
                             // Long press to edit logic
                             onAction(TestingGridAction.OnStartEditing(athlete, testToLog))
                         } else if (testToLog.canUseStopwatch) {
@@ -410,6 +429,8 @@ fun AthleteRow(
     test: FitnessTest,
     savedResult: TestResult?,
     modifier: Modifier = Modifier,
+    /** Applied to the score area (both halves on a bilateral test): the app tour spotlights it. */
+    cellModifier: Modifier = Modifier,
     isFailed: Boolean = false,
     // (left, right) newest score per side for a bilateral test; null draws the single cell.
     sideResults: Pair<TestResult?, TestResult?>? = null,
@@ -479,7 +500,7 @@ fun AthleteRow(
             if (sideResults != null) {
                 // Bilateral: two halves, each coloured by its own side's percentile. Long-press
                 // edits that side's saved score.
-                Row(modifier = Modifier.width(150.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = cellModifier.width(150.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(BodySide.LEFT to sideResults.first, BodySide.RIGHT to sideResults.second).forEach { (side, result) ->
                         Box(modifier = Modifier.weight(1f)) {
                             ScoreCell(
@@ -493,7 +514,7 @@ fun AthleteRow(
                         }
                     }
                 }
-            } else Box(modifier = Modifier.width(130.dp)) {
+            } else Box(modifier = cellModifier.width(130.dp)) {
                 ScoreCell(
                     savedResult = savedResult,
                     inputParadigm = test.inputParadigm,
@@ -930,4 +951,19 @@ private fun zoneGlyph(classification: Classification): String? = when (classific
     Classification.HEALTHY -> "\u25CF"           // ●
     Classification.NEEDS_IMPROVEMENT -> "\u25BC" // ▼
     Classification.NO_DATA -> null
+}
+
+/**
+ * The cell the app tour asks the coach to fill: a test typed on the keypad if the event has one
+ * (single-sided before bilateral), on an athlete who isn't restricted and isn't the athlete the
+ * tour's Results chapter shows, so that report never carries a practice score.
+ */
+internal fun tourEntryCell(gridData: TestingGridData, reportAthleteId: String?): Pair<Individual, FitnessTest>? {
+    val test = gridData.tests.firstOrNull { !it.canUseStopwatch && !it.isBilateral }
+        ?: gridData.tests.firstOrNull { !it.isBilateral }
+        ?: gridData.tests.firstOrNull()
+        ?: return null
+    val eligible = gridData.students.filter { !it.isRestricted }
+    val athlete = eligible.firstOrNull { it.id != reportAthleteId } ?: eligible.firstOrNull() ?: return null
+    return athlete to test
 }

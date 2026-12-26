@@ -55,6 +55,8 @@ import com.vamshi.field.ui.components.FieldLoadingState
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import com.vamshi.field.ui.tour.LocalTourController
+import com.vamshi.field.ui.tour.TourStep
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -96,6 +98,25 @@ fun RosterScreen(
     )
     val scope = rememberCoroutineScope()
 
+    // Tour step 2: show the Groups tab with the sample squad open, so its members are visible.
+    val tourController = LocalTourController.current
+    val onSquadsStep = tourController?.state?.let { it.isActive && it.currentStep == TourStep.SQUADS } == true
+    val tourGroupId = if (onSquadsStep) {
+        val preferred = tourController?.state?.demoTargets?.groupId
+        uiState.filteredGroups.firstOrNull { it.id == preferred }?.id ?: uiState.filteredGroups.firstOrNull()?.id
+    } else null
+    LaunchedEffect(onSquadsStep) {
+        if (onSquadsStep && uiState.currentTab != RosterTab.GROUPS) {
+            viewModel.onAction(RosterAction.OnTabSelected(RosterTab.GROUPS))
+        }
+    }
+    LaunchedEffect(onSquadsStep, tourGroupId) {
+        // Expand only — toggling an already-open card would close it.
+        if (tourGroupId != null && tourGroupId !in viewModel.uiState.value.expandedGroupIds) {
+            viewModel.onAction(RosterAction.OnToggleGroupExpansion(tourGroupId))
+        }
+    }
+
     BackHandler(navigator.canNavigateBack()) {
         scope.launch { navigator.navigateBack() }
     }
@@ -107,6 +128,7 @@ fun RosterScreen(
                 RosterContent(
                     uiState = uiState,
                     showNavigationIcon = showNavigationIcon,
+                    tourGroupId = tourGroupId,
                     onAction = { action ->
                         when (action) {
                             is RosterAction.OnNavigateBack -> {
@@ -159,6 +181,8 @@ fun RosterScreen(
 fun RosterContent(
     uiState: RosterUiState,
     showNavigationIcon: Boolean = true,
+    /** The group the app tour spotlights (step 2), or null when no tour is on that step. */
+    tourGroupId: String? = null,
     onAction: (RosterAction) -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -251,7 +275,7 @@ fun RosterContent(
                         onDismiss = { onAction(RosterAction.OnDismissError) }
                     )
                     uiState.currentTab == RosterTab.ATHLETES -> AthleteTabContent(uiState, onAction)
-                    uiState.currentTab == RosterTab.GROUPS -> GroupsTabContent(uiState, onAction)
+                    uiState.currentTab == RosterTab.GROUPS -> GroupsTabContent(uiState, onAction, tourGroupId)
                 }
                 
                 // Contextual Action Bar

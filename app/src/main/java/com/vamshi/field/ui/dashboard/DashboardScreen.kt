@@ -73,7 +73,13 @@ import com.vamshi.field.domain.usecase.testing.RadarAxisScore
 import com.vamshi.field.ui.dashboard.components.HomeHeader
 import com.vamshi.field.ui.dashboard.components.GettingStartedCard
 import com.vamshi.field.ui.theme.*
+import com.vamshi.field.ui.tour.LocalTourController
+import com.vamshi.field.ui.tour.TourStep
+import com.vamshi.field.ui.tour.TourTargetId
+import com.vamshi.field.ui.tour.TourWelcomeDialog
+import com.vamshi.field.ui.tour.tourTarget
 import com.vamshi.field.ui.util.countOf
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -98,15 +104,35 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val tourController = LocalTourController.current
+    val tourActive = tourController?.state?.isActive == true
+    val startTour: () -> Unit = {
+        viewModel.onAction(DashboardAction.OnStartTour)
+        tourController?.start(uiState.tourDemoTargets)
+    }
+
+    // A replay requested from How to use Field or Settings lands here; start once the sample
+    // data is loaded, since this is the screen that resolves the tour's targets.
+    LaunchedEffect(tourController?.isStartRequested, uiState.isLoading) {
+        if (tourController?.isStartRequested == true && !uiState.isLoading) startTour()
+    }
 
     DashboardContent(
         modifier = modifier,
         uiState = uiState,
         onNavigateToRoster = onNavigateToRoster,
         onNavigateToTestLibrary = onNavigateToTestLibrary,
+        tourStep = tourController?.state?.takeIf { it.isActive }?.currentStep,
+        onStartTour = startTour,
         onAction = {
             when (it) {
-                DashboardAction.OnCreateEventClick -> onNavigateToCreateEvent()
+                DashboardAction.OnCreateEventClick -> when {
+                    // Tour: the tour opens Create Event with the practice group and name filled in.
+                    tourController?.onTargetTapped(TourTargetId.HOME_GROUP_TESTING_CARD) == true -> Unit
+                    tourActive -> Unit
+                    else -> onNavigateToCreateEvent()
+                }
+                DashboardAction.OnStartTour -> startTour()
                 DashboardAction.OnQuickTestClick -> onNavigateToQuickTest()
                 DashboardAction.OnIndividualTestClick -> onNavigateToIndividualTest()
                 DashboardAction.OnRosterClick -> onNavigateToRoster()
@@ -122,6 +148,14 @@ fun DashboardScreen(
             }
         }
     )
+
+    if (uiState.showTourWelcomePrompt && !uiState.isLoading && !tourActive) {
+        TourWelcomeDialog(
+            coachFirstName = uiState.coachFirstName,
+            onStartTour = startTour,
+            onSkip = { viewModel.onAction(DashboardAction.OnDismissTourPrompt) }
+        )
+    }
 }
 
 /**
@@ -137,10 +171,20 @@ fun DashboardContent(
     uiState: DashboardUiState,
     onNavigateToRoster: () -> Unit = {},
     onNavigateToTestLibrary: () -> Unit = {},
+    /** The running tour's step, or null; Home scrolls Group Testing into view for step 3. */
+    tourStep: TourStep? = null,
+    onStartTour: (() -> Unit)? = null,
     onAction: (DashboardAction) -> Unit
 ) {
     // The guide link is for coaches still setting up; it steps aside once there's a roster and a session.
     val showHowToUse = uiState.isLoading || uiState.activeAthletes == 0 || uiState.scheduledTestCount == 0
+    val gridState = rememberLazyGridState()
+    // Index of the "Testing" header: greeting, then the optional guide link and checklist.
+    val testingHeaderIndex = 1 + (if (showHowToUse) 1 else 0) + (if (!uiState.isGettingStartedDismissed) 1 else 0)
+    LaunchedEffect(tourStep) {
+        // To the header, so the Group Testing card sits just below it with room for the tour card.
+        if (tourStep == TourStep.TAP_GROUP_TESTING) gridState.animateScrollToItem(testingHeaderIndex)
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
@@ -153,6 +197,7 @@ fun DashboardContent(
             val side = maxOf(16.dp, (maxWidth - HomeMaxWidth) / 2)
             val quickActionColumns = if (maxWidth - side * 2 >= 600.dp) 4 else 2
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Fixed(quickActionColumns),
                 modifier = Modifier
                     .fillMaxSize()
@@ -185,7 +230,8 @@ fun DashboardContent(
                             onNavigateToRoster = onNavigateToRoster,
                             onNavigateToTestLibrary = onNavigateToTestLibrary,
                             onNavigateToCreateEvent = { onAction(DashboardAction.OnCreateEventClick) },
-                            onDismiss = { onAction(DashboardAction.OnDismissGettingStarted) }
+                            onDismiss = { onAction(DashboardAction.OnDismissGettingStarted) },
+                            onStartTour = onStartTour
                         )
                     }
                 }
@@ -196,7 +242,8 @@ fun DashboardContent(
                 }
                 item(span = { GridItemSpan(maxLineSpan) }, key = "group_hero") {
                     GroupTestingHeroCard(
-                        onClick = { onAction(DashboardAction.OnCreateEventClick) }
+                        onClick = { onAction(DashboardAction.OnCreateEventClick) },
+                        modifier = Modifier.tourTarget(TourTargetId.HOME_GROUP_TESTING_CARD)
                     )
                 }
                 item(span = { GridItemSpan(maxLineSpan) }, key = "solo_tests") {
@@ -353,14 +400,14 @@ private fun HowToUseEntry(onClick: () -> Unit) {
  * The face is SportOrange (#CC4B00), dark enough for white body text (about 4.6:1).
  */
 @Composable
-private fun GroupTestingHeroCard(onClick: () -> Unit) {
+private fun GroupTestingHeroCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(24.dp)
     val face = SportOrange
     val rim = lerp(SportOrange, Color.Black, 0.31f)
 
     // The lip: a darker copy of the shape peeking out under the face.
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(rim, shape)
             .clip(shape)

@@ -70,6 +70,8 @@ import com.vamshi.field.ui.components.AppTopBar
 import com.vamshi.field.ui.components.AppTopBarSubtitleColor
 import com.vamshi.field.ui.report.components.ChartPoint
 import com.vamshi.field.ui.report.components.NormBandLineChart
+import com.vamshi.field.ui.tour.TourTargetId
+import com.vamshi.field.ui.tour.tourTarget
 import com.vamshi.field.ui.report.components.PercentileChip
 import com.vamshi.field.ui.report.components.ZoneChip
 import com.vamshi.field.ui.report.components.zoneColors
@@ -205,7 +207,7 @@ private fun DetailBody(
         // 1. Top: History / Progression Chart Card (85% Chart / 15% Header)
         item {
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.tourTarget(TourTargetId.TEST_DETAIL_TREND_CHART).fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 shape = RoundedCornerShape(20.dp)

@@ -57,6 +57,11 @@ import androidx.compose.ui.semantics.role
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import com.vamshi.field.ui.tour.LocalTourController
+import com.vamshi.field.ui.tour.TourSignal
+import com.vamshi.field.ui.tour.TourStep
+import com.vamshi.field.ui.tour.TourTargetId
+import com.vamshi.field.ui.tour.tourTarget
 import java.util.Locale
 
 @Composable
@@ -66,10 +71,13 @@ fun CreateEventScreen(
     viewModel: CreateEventViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val tourController = LocalTourController.current
 
     // Handle navigation event
     LaunchedEffect(uiState.eventCreated) {
         uiState.eventCreated?.let { (eventId, groupId) ->
+            // Before navigating: on the tour's Start step this marks the event as the practice one.
+            tourController?.onSignal(TourSignal.EventCreated(eventId, groupId))
             onEventCreated(eventId, groupId)
             viewModel.onAction(CreateEventAction.NavigationConsumed)
         }
@@ -143,6 +151,7 @@ fun CreateEventContent(
                     }
                     Surface(
                         modifier = Modifier
+                            .tourTarget(TourTargetId.CREATE_EVENT_START)
                             .fillMaxWidth()
                             .height(54.dp)
                             .shadow(
@@ -346,6 +355,26 @@ private fun CreateEventBody(
         }
     }
 
+    // App tour: open the suggested category, tick tests. The screen reports what the coach did;
+    // the tour decides whether it was what the step waited for.
+    val tourController = LocalTourController.current
+    val tourStep = tourController?.state?.takeIf { it.isActive }?.currentStep
+    val tourCategoryId = tourController?.state?.demoTargets?.categoryId?.takeIf { tourStep != null }
+    LaunchedEffect(uiState.expandedCategoryId) {
+        if (uiState.expandedCategoryId != null && uiState.expandedCategoryId == tourCategoryId) {
+            tourController?.onSignal(TourSignal.CategoryOpened)
+        }
+    }
+    LaunchedEffect(uiState.selectedTestIds.size, tourStep) {
+        if (tourStep != null) tourController?.onSignal(TourSignal.TestsSelected(uiState.selectedTestIds.size))
+    }
+    // Arriving on "open the category" (also by Back from picking tests): start from it closed.
+    LaunchedEffect(tourStep) {
+        if (tourStep == TourStep.OPEN_CATEGORY && uiState.expandedCategoryId != null) {
+            onAction(CreateEventAction.CollapseCategories)
+        }
+    }
+
     // Start tapped with something missing: go to it.
     LaunchedEffect(uiState.jumpTo) {
         when (uiState.jumpTo) {
@@ -362,6 +391,15 @@ private fun CreateEventBody(
             null -> return@LaunchedEffect
         }
         onAction(CreateEventAction.JumpConsumed)
+    }
+
+    // Declared after the expand/collapse scroll above so it wins: bring the tour's category up.
+    LaunchedEffect(tourStep, uiState.expandedCategoryId, uiState.categories.size) {
+        if (tourStep == TourStep.OPEN_CATEGORY && uiState.expandedCategoryId == null &&
+            tourCategoryId != null && uiState.categories.any { it.id == tourCategoryId }
+        ) {
+            listState.animateScrollToItem(categoryIndex(tourCategoryId))
+        }
     }
 
     if (uiState.isDatePickerOpen) {
@@ -561,6 +599,9 @@ private fun CreateEventBody(
 
                 item(key = "category_${category.id}") {
                     Surface(
+                        modifier = Modifier
+                            .then(if (category.id == tourCategoryId) Modifier.tourTarget(TourTargetId.CREATE_EVENT_CATEGORY) else Modifier)
+                            .fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
@@ -571,8 +612,7 @@ private fun CreateEventBody(
                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)
                             }
                         ),
-                        shadowElevation = if (isExpanded) 1.5.dp else 0.dp,
-                        modifier = Modifier.fillMaxWidth()
+                        shadowElevation = if (isExpanded) 1.5.dp else 0.dp
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             CategoryAccordionHeader(

@@ -57,6 +57,10 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.vamshi.field.ui.tour.LocalTourController
+import com.vamshi.field.ui.tour.TourSpotlightOverlay
+import com.vamshi.field.ui.tour.TourTargetId
+import com.vamshi.field.ui.tour.tourTarget
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
@@ -100,6 +104,20 @@ fun AdaptiveNavigationWrapper(
 
     Log.d("AdaptiveNavigationWrapper", "isMainTab: $isMainTab, currentRoute: $currentRoute")
 
+    val tourController = LocalTourController.current
+    val onTabClick: (BottomNavItem) -> Unit = { screen ->
+        val tourTarget = screen.tourTargetId()
+        when {
+            // The tour asks for this navigation itself (Reports also opens the sample athlete).
+            tourTarget != null && tourController?.onTargetTapped(tourTarget) == true -> Unit
+            // Mid-tour, only the spotlighted tab can be reached (the scrim covers the rest).
+            tourController?.state?.isActive == true -> Unit
+            currentRoute != screen.route -> navController.navigateToTab(screen.route)
+        }
+    }
+
+    // The tour overlay draws after the Scaffold so it covers the bottom bar and the rail too.
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -146,12 +164,10 @@ fun AdaptiveNavigationWrapper(
                                 FloatingBottomNavItem(
                                     screen = screen,
                                     selected = selected,
-                                    onClick = {
-                                        if (currentRoute != screen.route) {
-                                            navController.navigateToTab(screen.route)
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f)
+                                    onClick = { onTabClick(screen) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .tourTargetFor(screen)
                                 )
                             }
                         }
@@ -178,11 +194,8 @@ fun AdaptiveNavigationWrapper(
                             icon = { Icon(screen.icon, contentDescription = screen.title) },
                             label = { Text(screen.title) },
                             selected = selected,
-                            onClick = {
-                                if (currentRoute != screen.route) {
-                                    navController.navigateToTab(screen.route)
-                                }
-                            },
+                            onClick = { onTabClick(screen) },
+                            modifier = Modifier.tourTargetFor(screen),
                             colors = NavigationRailItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                 selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -204,7 +217,21 @@ fun AdaptiveNavigationWrapper(
             )
         }
     }
+        if (tourController != null) {
+            TourSpotlightOverlay(tourController)
+        }
+    }
 }
+
+/** The tour spotlights Roster (step 1) and Reports (step 5). */
+private fun BottomNavItem.tourTargetId(): TourTargetId? = when (this) {
+    BottomNavItem.Roster -> TourTargetId.NAV_ROSTER
+    BottomNavItem.Reports -> TourTargetId.NAV_REPORTS
+    else -> null
+}
+
+private fun Modifier.tourTargetFor(screen: BottomNavItem): Modifier =
+    screen.tourTargetId()?.let { this.tourTarget(it) } ?: this
 
 @Composable
 private fun FloatingBottomNavItem(

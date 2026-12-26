@@ -312,6 +312,35 @@ sign-out by design** — a forgotten password must never lock a coach out of ath
 device lock is the boundary. `users.passwordHash/passwordSalt` are vestigial, kept to avoid a
 schema bump and for backup compatibility.
 
+### Interactive app tour (`ui/tour/`)
+A 16-step spotlight tour over the real screens, in four chapters: Roster (tab, Varsity squad) →
+Create an event (Group Testing, open Muscular Endurance, pick ≥ 2 tests, Start) → Live testing
+(tabs, toolbar, capture-method legend, enter one score, Finish) → Results (Reports tab, radar,
+Individual Test Breakdown, tap a test → trend chart) → done. The step table is `TourStep` in
+`TourModels.kt`; steps whose sample record is missing are skipped (`availableTourSteps`).
+- **Practice event.** Start creates a real event ("Tour practice"). Its id is kept in prefs
+  (`tour_practice_event_id`) and `DeleteTourPracticeEventUseCase` deletes it on Done, on Skip, and
+  on a cold start with no tour running (app killed mid-tour); its results and cross-refs go with
+  it by cascade. Nothing else the tour does writes rows.
+- Advance modes: TAP_TARGET (tap consumed, tour navigates), NEXT_BUTTON (read-only; `interactive`
+  lets touches through, e.g. picking tests, with Next gated on 2 selected), TAP_THROUGH (the real
+  control works and the screen reports a `TourSignal`). The overlay steps aside while the keypad
+  dialog is open (`onBlockingDialogShown`), since a dialog is its own window.
+- `TourController` (state + target bounds) is created in `MainActivity` above the NavHost and
+  handed down via `LocalTourController`. It navigates only through `TourNavRequest`s, performed by
+  `NavHostController.handleTourNavRequest` in `NavGraph.kt`. Controls opt in with
+  `Modifier.tourTarget(id)`, a no-op while no tour runs.
+- `TourSpotlightOverlay` sits after the Scaffold in `AdaptiveNavigationWrapper`, so it covers the
+  bottom bar and rail. Input is blocked by transparent boxes around the cut-out (never over it on a
+  tap step), because Compose can't pass a parent's touch through to a sibling below.
+- Back: the overlay's `BackHandler` is re-keyed per step so it is the newest callback, and
+  `TestingGridScreen` disables its own leave-dialog handler while a tour runs.
+- The welcome offer is armed **only** by `OnboardingViewModel` (`tour_prompt_pending`, default
+  false), and cleared by a restore, so restoring or updating coaches never see it. Replay from
+  Getting Started, How to use Field, or Settings → Help.
+- Sample records are resolved at start (`resolveTourDemoTargets`) with fallbacks, since a coach
+  may have deleted `group_varsity_id` / `athlete_alex` / the Muscular Endurance category.
+
 ### Backup / restore
 `BackupDataUseCase` / `RestoreDataUseCase` serialise to JSON (Gson) in the Drive app-data folder.
 - Gson bypasses Kotlin constructor defaults: a new payload field missing from an older backup comes
