@@ -1,1 +1,1 @@
-A cleaner Home: the Quick Actions, Individual Test and Quick Test cards drop their corner drawings, so each card shows just its icon and label.
+Add a whole class at once: Upload a CSV adds many athletes in one step, and a group column puts them straight into groups. Tap a group to open its own page with Upload a CSV, its athletes, Start testing and the group report. A guided tour walks you through a practice event and live testing. Sample data can now be hidden in Settings and is read-only.
