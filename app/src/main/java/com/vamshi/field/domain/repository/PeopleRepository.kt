@@ -1,6 +1,7 @@
 package com.vamshi.field.domain.repository
 
 import com.vamshi.field.domain.model.people.Group
+import com.vamshi.field.domain.model.people.GroupMembership
 import com.vamshi.field.domain.model.people.Individual
 
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +21,17 @@ interface PeopleRepository {
 
     /** Inserts all of [individuals] in one transaction: either every athlete is saved or none is. */
     suspend fun insertIndividuals(individuals: List<Individual>)
+
+    /**
+     * Saves a CSV import in one transaction: [groups] are created, then [individuals], then
+     * [memberships] (which may also name existing groups and athletes). Either all of it is saved
+     * or none of it. A membership that already exists is left as it is.
+     */
+    suspend fun importRoster(
+        groups: List<Group>,
+        individuals: List<Individual>,
+        memberships: List<GroupMembership>,
+    )
 
     /**
      * Updates an existing athlete in place. Never deletes the row, so their results and group

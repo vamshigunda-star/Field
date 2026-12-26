@@ -67,17 +67,18 @@ fun RosterScreen(
     onNavigateToTest: (String, String, String?) -> Unit,
     onStartQuickTest: (athleteId: String, testIds: List<String>) -> Unit,
     onNavigateToImportCsv: () -> Unit,
-    importedAthleteCount: Int? = null,
-    onImportedAthleteCountConsumed: () -> Unit = {},
+    onNavigateToGroup: (groupId: String) -> Unit = {},
+    importSummary: String? = null,
+    onImportSummaryConsumed: () -> Unit = {},
     viewModel: RosterViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    // The CSV import pops back here with its count; report it in the roster's own snackbar.
-    LaunchedEffect(importedAthleteCount) {
-        importedAthleteCount?.let { count ->
-            viewModel.onAction(RosterAction.OnShowUserMessage("Imported ${countOf(count, "athlete")}"))
-            onImportedAthleteCountConsumed()
+    // The CSV import pops back here with its summary; report it in the roster's own snackbar.
+    LaunchedEffect(importSummary) {
+        importSummary?.let { summary ->
+            viewModel.onAction(RosterAction.OnShowUserMessage(summary))
+            onImportSummaryConsumed()
         }
     }
     // adaptive 1.3 auto-focuses the destination pane on every navigation. Back from the athlete
@@ -141,6 +142,7 @@ fun RosterScreen(
                             is RosterAction.OnNavigateToAthleteReport ->
                                 scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, action.individualId as Any) }
                             is RosterAction.OnUploadCsv -> onNavigateToImportCsv()
+                            is RosterAction.OnOpenGroup -> onNavigateToGroup(action.groupId)
                             else -> viewModel.onAction(action)
                         }
                     }

@@ -7,6 +7,7 @@ import com.vamshi.field.data.mapper.people.toEntity
 import com.vamshi.field.domain.model.demo.DemoDataIds
 import com.vamshi.field.domain.model.demo.SampleDataLockedException
 import com.vamshi.field.domain.model.people.Group
+import com.vamshi.field.domain.model.people.GroupMembership
 import com.vamshi.field.domain.model.people.Individual
 import com.vamshi.field.domain.repository.PeopleRepository
 import com.vamshi.field.domain.repository.SampleDataPreferences
@@ -63,6 +64,22 @@ class PeopleRepositoryImpl @Inject constructor(
         if (individuals.isEmpty()) return
         if (individuals.any { DemoDataIds.isSampleAthlete(it.id) }) throw SampleDataLockedException()
         dao.insertIndividuals(individuals.map { it.toEntity() })
+    }
+
+    override suspend fun importRoster(
+        groups: List<Group>,
+        individuals: List<Individual>,
+        memberships: List<GroupMembership>,
+    ) {
+        if (groups.any { DemoDataIds.isSampleGroup(it.id) } ||
+            individuals.any { DemoDataIds.isSampleAthlete(it.id) } ||
+            memberships.any { DemoDataIds.isMixedRosterChange(it.groupId, it.individualId) }
+        ) throw SampleDataLockedException()
+        dao.importRoster(
+            groups = groups.map { it.toEntity() },
+            individuals = individuals.map { it.toEntity() },
+            memberships = memberships.map { GroupMemberCrossRef(groupId = it.groupId, individualId = it.individualId) },
+        )
     }
 
     override suspend fun updateIndividual(individual: Individual) {

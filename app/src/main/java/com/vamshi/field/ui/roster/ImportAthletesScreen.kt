@@ -58,13 +58,15 @@ import com.vamshi.field.ui.theme.primaryText
 import kotlinx.coroutines.launch
 
 /**
- * Upload a CSV: bulk-add athletes from a file in the prescribed six-column format.
+ * Upload a CSV: bulk-add athletes from a file in the prescribed format, optionally into groups.
+ * Opened from the Roster (the file's `group` column places athletes) or from a group's screen
+ * (every athlete goes into that group).
  * Idle (format guidance) → Invalid (every problem, nothing saved) or Preview → Import.
  */
 @Composable
 fun ImportAthletesScreen(
     onNavigateBack: () -> Unit,
-    onImported: (count: Int) -> Unit,
+    onImported: (summary: String) -> Unit,
     viewModel: ImportAthletesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -92,10 +94,10 @@ fun ImportAthletesScreen(
         }
     }
 
-    LaunchedEffect(state.importedCount) {
-        state.importedCount?.let { count ->
+    LaunchedEffect(state.importedSummary) {
+        state.importedSummary?.let { summary ->
             viewModel.onAction(ImportAthletesAction.OnNavigationConsumed)
-            onImported(count)
+            onImported(summary)
         }
     }
 
@@ -150,7 +152,7 @@ fun ImportAthletesContent(
                 .widthIn(max = 720.dp)
                 .fillMaxSize()
             when (state.phase) {
-                ImportPhase.Idle -> FormatGuide(listModifier)
+                ImportPhase.Idle -> FormatGuide(state.targetGroupName, listModifier)
                 ImportPhase.Reading -> Column(
                     Modifier.padding(top = 48.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -223,17 +225,27 @@ private fun ImportBottomBar(state: ImportAthletesUiState, onAction: (ImportAthle
 
 private data class ColumnRule(val name: String, val required: Boolean, val rule: String)
 
-private val COLUMN_RULES = listOf(
+private fun columnRules(targetGroupName: String?) = listOf(
     ColumnRule(AthleteCsvFormat.FIRST_NAME, true, "Text, can't be empty."),
     ColumnRule(AthleteCsvFormat.LAST_NAME, true, "Text, can't be empty."),
     ColumnRule(AthleteCsvFormat.DATE_OF_BIRTH, true, "YYYY-MM-DD, e.g. 2010-03-15. Not in the future."),
     ColumnRule(AthleteCsvFormat.SEX, false, "MALE, FEMALE or UNSPECIFIED. Blank means unspecified."),
     ColumnRule(AthleteCsvFormat.EMAIL, false, "A valid email address, or blank."),
     ColumnRule(AthleteCsvFormat.MEDICAL_ALERT, false, "Any text, or blank."),
+    ColumnRule(
+        AthleteCsvFormat.GROUP,
+        false,
+        if (targetGroupName != null) {
+            "Not needed here: every athlete goes into $targetGroupName. Leave it blank or leave the column out."
+        } else {
+            "The group to put the athlete in. A group that doesn't exist yet is created. " +
+                "Blank means no group; the whole column can be left out."
+        },
+    ),
 )
 
 @Composable
-private fun FormatGuide(modifier: Modifier) {
+private fun FormatGuide(targetGroupName: String?, modifier: Modifier) {
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(16.dp),
@@ -242,13 +254,13 @@ private fun FormatGuide(modifier: Modifier) {
         item(key = "intro") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "Add many athletes at once",
+                    if (targetGroupName != null) "Add many athletes to $targetGroupName" else "Add many athletes at once",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "Your CSV needs exactly these six columns as its first row, in any order. " +
-                        "Every column header must be present, even if the column is empty.",
+                    "Your CSV's first row names its columns, in any order. The first six headers " +
+                        "must be present, even if the column is empty; group is optional.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -260,7 +272,7 @@ private fun FormatGuide(modifier: Modifier) {
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Column(Modifier.padding(vertical = 4.dp)) {
-                    COLUMN_RULES.forEachIndexed { index, column ->
+                    columnRules(targetGroupName).forEachIndexed { index, column ->
                         if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -291,7 +303,9 @@ private fun FormatGuide(modifier: Modifier) {
         item(key = "rules") {
             Text(
                 "• If anything in the file is wrong, nothing is imported — you'll see every problem with its line number, so you can fix them and upload again.\n" +
-                    "• Athletes already on your roster (same name and date of birth) are refused, so the same file can't add anyone twice.\n" +
+                    "• Athletes already on your roster (same name and date of birth) are never added twice. " +
+                    (if (targetGroupName != null) "They're added to $targetGroupName instead, " else "If their row names a group they're added to it instead, otherwise they're refused; ") +
+                    "and their saved details are kept.\n" +
                     "• In Excel, format the date column as Text and save as \"CSV UTF-8\"; otherwise Excel changes the dates.\n" +
                     "• Up to ${AthleteCsvFormat.MAX_ROWS} athletes per file. The file is only read, never stored or changed.",
                 style = MaterialTheme.typography.bodySmall,
@@ -368,6 +382,10 @@ private fun PreviewList(state: ImportAthletesUiState, modifier: Modifier) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                state.previewNotes.forEach { note ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
         }
         items(state.preview, key = { it.id }) { athlete ->
@@ -378,6 +396,16 @@ private fun PreviewList(state: ImportAthletesUiState, modifier: Modifier) {
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text(athlete.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    if (athlete.groupName != null || athlete.isExisting) {
+                        Text(
+                            listOfNotNull(
+                                athlete.groupName,
+                                "Already on your roster".takeIf { athlete.isExisting },
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primaryText,
+                        )
+                    }
                     Text(
                         "${athlete.dateOfBirthLabel} · ${athlete.sexLabel}",
                         style = MaterialTheme.typography.bodySmall,

@@ -28,7 +28,7 @@ class ImportAthletesUseCaseTest {
 
         val result = useCase(rows)
 
-        assertEquals(2, result.getOrThrow())
+        assertEquals(2, result.getOrThrow().createdAthletes)
         val saved = repository.getAllIndividuals().first()
         assertEquals(listOf("Asha", "Ada"), saved.map { it.firstName })
         assertEquals(2, saved.map { it.id }.toSet().size)

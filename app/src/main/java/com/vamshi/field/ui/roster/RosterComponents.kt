@@ -426,7 +426,7 @@ fun GroupsTabContent(
                     members = members,
                     isExpanded = isExpanded,
                     isSample = DemoDataIds.isSampleGroup(group.id),
-                    onToggleExpansion = { onAction(RosterAction.OnToggleGroupExpansion(group.id)) },
+                    onOpen = { onAction(RosterAction.OnOpenGroup(group.id)) },
                     onRemoveMember = { athleteId -> onAction(RosterAction.OnRemoveAthleteFromGroup(group.id, athleteId)) },
                     onAddMember = { onAction(RosterAction.OnShowManageMembersDialog(group.id)) },
                     onDeleteGroup = { onAction(RosterAction.OnDeleteGroup(group)) },
@@ -442,8 +442,9 @@ fun GroupsTabContent(
 fun ModernGroupCard(
     group: Group,
     members: List<Individual>,
+    /** Expanded in place only by the app tour; a tap opens Group Details via [onOpen]. */
     isExpanded: Boolean,
-    onToggleExpansion: () -> Unit,
+    onOpen: () -> Unit,
     onRemoveMember: (String) -> Unit,
     onAddMember: () -> Unit,
     onDeleteGroup: () -> Unit,
@@ -468,7 +469,7 @@ fun ModernGroupCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onToggleExpansion() }
+                    .clickable { onOpen() }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -551,10 +552,10 @@ fun ModernGroupCard(
                     }
                 }
 
-                IconButton(onClick = onToggleExpansion) {
+                IconButton(onClick = onOpen) {
                     Icon(
                         Icons.Default.ChevronRight,
-                        contentDescription = null,
+                        contentDescription = "Open ${group.name}",
                         modifier = Modifier.rotate(rotation),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )

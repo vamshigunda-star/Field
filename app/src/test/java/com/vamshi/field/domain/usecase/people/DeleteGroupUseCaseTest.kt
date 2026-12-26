@@ -1,6 +1,7 @@
 package com.vamshi.field.domain.usecase.people
 
 import com.vamshi.field.domain.model.people.Group
+import com.vamshi.field.domain.model.people.GroupMembership
 import com.vamshi.field.domain.model.people.Individual
 import com.vamshi.field.domain.repository.PeopleRepository
 import kotlinx.coroutines.flow.Flow
@@ -78,6 +79,7 @@ class DeleteGroupUseCaseTest {
         override suspend fun getIndividualById(id: String): Individual? = null
         override suspend fun insertIndividual(individual: Individual) {}
         override suspend fun insertIndividuals(individuals: List<Individual>) {}
+        override suspend fun importRoster(groups: List<Group>, individuals: List<Individual>, memberships: List<GroupMembership>) {}
         override suspend fun updateIndividual(individual: Individual) {}
         override suspend fun deleteIndividual(individual: Individual) {}
         override fun getIndividualsInGroup(groupId: String): Flow<List<Individual>> = emptyFlow()

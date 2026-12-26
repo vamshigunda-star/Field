@@ -1,6 +1,7 @@
 package com.vamshi.field.domain.usecase.testing
 
 import com.vamshi.field.domain.model.people.Group
+import com.vamshi.field.domain.model.people.GroupMembership
 import com.vamshi.field.domain.model.people.Individual
 import com.vamshi.field.domain.repository.PeopleRepository
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +56,25 @@ class FakePeopleRepository : PeopleRepository {
             "Duplicate athlete id"
         }
         this.individuals.value = this.individuals.value + individuals
+    }
+
+    /** Mirrors the DAO's single transaction: any clash rejects groups, athletes and memberships alike. */
+    override suspend fun importRoster(
+        groups: List<Group>,
+        individuals: List<Individual>,
+        memberships: List<GroupMembership>,
+    ) {
+        require(groups.none { g -> this.groups.value.any { it.id == g.id } }) { "Duplicate group id" }
+        val ids = individuals.map { it.id }
+        require(ids.toSet().size == ids.size && ids.none { id -> this.individuals.value.any { it.id == id } }) {
+            "Duplicate athlete id"
+        }
+        val groupIds = this.groups.value.map { it.id }.toSet() + groups.map { it.id }
+        val athleteIds = this.individuals.value.map { it.id }.toSet() + ids
+        require(memberships.all { it.groupId in groupIds && it.individualId in athleteIds }) { "Foreign key" }
+        this.groups.value = this.groups.value + groups
+        this.individuals.value = this.individuals.value + individuals
+        memberships.forEach { addMemberToGroup(it.groupId, it.individualId) }
     }
 
     override suspend fun updateIndividual(individual: Individual) {

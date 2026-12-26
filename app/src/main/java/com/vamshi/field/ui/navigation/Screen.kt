@@ -104,8 +104,18 @@ sealed class Screen(val route: String) {
     data object EventHistory : Screen("event_history")
     /** Static "How to use Field" help page. Opened from Home and Settings; never forced. */
     data object HowToUse : Screen("how_to_use")
-    /** Upload a CSV: bulk-add athletes. Opened from the Roster header. */
-    data object ImportAthletes : Screen("roster/import_csv")
+    /**
+     * Upload a CSV: bulk-add athletes. Opened from the Roster header (no [groupId]; the file's
+     * `group` column places athletes) or from Group Details (every athlete goes into that group).
+     */
+    data object ImportAthletes : Screen("roster/import_csv?groupId={groupId}") {
+        fun createRoute(groupId: String? = null): String =
+            "roster/import_csv" + if (groupId != null) "?groupId=${android.net.Uri.encode(groupId)}" else ""
+    }
+    /** Group Details: one group's roster, with its own Upload a CSV. Opened from the Roster's Groups tab. */
+    data object GroupDetails : Screen("roster/group/{groupId}") {
+        fun createRoute(groupId: String) = "roster/group/${android.net.Uri.encode(groupId)}"
+    }
 }
 
 sealed class BottomNavItem(

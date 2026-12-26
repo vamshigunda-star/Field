@@ -73,7 +73,8 @@ Routes are in `ui/navigation/Screen.kt`, wired in `ui/navigation/NavGraph.kt`. B
 | RestoreBackup | `restore_backup` | Pre-onboarding Drive restore for a reinstalling coach. |
 | Dashboard | `dashboard` | Home: stats, getting-started card, start group event / individual test. |
 | Roster | `roster` | Groups and athletes; list-detail with the athlete dashboard on tablets. |
-| ImportAthletes | `roster/import_csv` | "Upload a CSV" from the Roster header: bulk-add athletes (see §7). |
+| ImportAthletes | `roster/import_csv?groupId=` | "Upload a CSV": bulk-add athletes (see §7). From the Roster header (no id) or Group Details (id = every athlete goes into that group). |
+| GroupDetails | `roster/group/{groupId}` | Tapping a group on the Roster: its members, Upload a CSV, Add athletes, Start testing, Group report. |
 | TestLibrary | `test_library` | Catalog by category, test detail, video, **New Test** FAB. |
 | CustomTest | `custom_test?testId=` | Custom Test Builder. No id = create, id = edit a USER test. |
 | Recommendations | `recommendations` | Suggested test batteries by setting (school level etc.). |
@@ -285,25 +286,42 @@ survive. `PeopleDaoUpdateTest` covers this. `insertGroup` is still `REPLACE` —
 before anyone builds group editing.
 
 ### Bulk athlete import (Upload a CSV)
-Roster header → `ImportAthletesScreen`. The format is defined once in
-`domain/model/people/csv/AthleteCsv.kt` (`AthleteCsvFormat`): exactly six columns
-(`first_name`, `last_name`, `date_of_birth`, `sex`, `email`, `medical_alert`), any order, headers
-case-insensitive; the template and the on-screen guide come from the same constants.
+Roster header or Group Details → `ImportAthletesScreen`. The format is defined once in
+`domain/model/people/csv/AthleteCsv.kt` (`AthleteCsvFormat`): six core columns that must all be
+present (`first_name`, `last_name`, `date_of_birth`, `sex`, `email`, `medical_alert`) plus an
+optional `group` column that may be left out entirely, so files written before it still import.
+Any order, headers case-insensitive; the template and the on-screen guide come from the same constants.
+- **Groups.** From the Roster, a row's `group` puts the athlete in that group; names match existing
+  groups trimmed, case-insensitively, spaces collapsed (`ImportGroups`), and missing groups are
+  created. Refused: a sample group's name, or a name two existing groups share. From Group Details
+  (`groupId` route arg) every row goes into that group, and a `group` value naming another group is
+  an error, not a silent move.
 - **All-or-nothing.** `AthleteCsvValidator` checks the whole file and returns either every athlete
-  or every error with its line number, never a mix. `ImportAthletesUseCase` saves the batch through
-  `PeopleDao.insertIndividuals` (one list `@Insert`, so one transaction, `ABORT` like
-  `insertIndividual`).
+  or every error with its line number, never a mix. `ImportAthletesUseCase` saves new groups,
+  athletes and memberships through `PeopleDao.importRoster` — one `@Transaction`, groups and athletes
+  `ABORT`, memberships `IGNORE` — so a failure leaves no half-created group or ungrouped half-roster.
 - **Parser.** `Rfc4180Reader`, not `util/CsvParser` (which silently drops malformed rows and can't
   read `""`). Line numbers are physical lines, correct after a quoted line break.
 - **Dates** are strict `YYYY-MM-DD` (DD/MM vs MM/DD is ambiguous), stored as UTC midnight like the
   date picker, pre-1970 allowed, future and > 115 years refused. Excel rewrites dates in the local
   format on save; the error message says so.
 - **Duplicates** (trimmed, case-insensitive first + last name + birth day) are refused within the
-  file and against the roster. `AthleteDuplicateKey` rounds stored birth dates to the nearest day.
-  The import re-checks the roster, since athletes can be added between preview and Import.
+  file. Against the roster: a row with no group is refused as before; a row that puts the athlete in
+  a group adds the **existing** athlete to it instead (`AthleteImportRow.existingAthleteId`), keeping
+  their saved details, so one athlete can belong to several groups without a second record. Rows
+  already in their group change nothing and are reported as such, so re-uploading a file is safe.
+  `AthleteDuplicateKey` rounds stored birth dates to the nearest day. The import re-reads the
+  roster and the groups, since either can change between preview and Import.
 - **The file is never stored.** `ui/roster/CsvFileAccess` reads it once into memory (≤ 1 MB, strict
   UTF-8 so a Windows-1252 file is refused rather than garbled); the text lives only in the
-  ViewModel. Limit 2,000 rows per file. No schema change.
+  ViewModel. Limit 2,000 rows per file. No schema change: groups and `group_members` already existed
+  and are already in the Drive backup.
+
+### Group Details
+Tapping a group card on the Roster opens `GroupDetailsScreen` (it used to expand in place). Cards
+still expand in place for the app tour's Squads step only (`OnToggleGroupExpansion`). The screen
+reads through `ObserveGroupDetailsUseCase`; member changes go through `ManageRosterUseCase`, delete
+through `DeleteGroupUseCase`, so the sample-data lock applies as on the Roster.
 
 ### Auth gate
 `AuthGateViewModel` → `ResumeSessionUseCase`: an existing coach on the device → Dashboard, none →

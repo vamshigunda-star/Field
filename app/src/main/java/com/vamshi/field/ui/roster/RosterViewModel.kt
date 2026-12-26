@@ -103,7 +103,10 @@ sealed interface RosterAction {
     data class OnSexFilterToggled(val sex: BiologicalSex) : RosterAction
     data class OnAgeRangeFilterSelected(val range: AthleteAgeRange?) : RosterAction
     data class OnToggleAthleteSelection(val id: String) : RosterAction
+    /** Expands a group card in place. Only the app tour uses it now; a coach's tap opens [OnOpenGroup]. */
     data class OnToggleGroupExpansion(val id: String) : RosterAction
+    /** Nav-only: opens Group Details. Handled by the screen. */
+    data class OnOpenGroup(val groupId: String) : RosterAction
     data class OnDeleteAthlete(val id: String) : RosterAction
     data class OnConfirmDeleteAthlete(val id: String) : RosterAction
     data object OnDismissDeleteConfirmation : RosterAction
@@ -324,6 +327,7 @@ class RosterViewModel @Inject constructor(
             is RosterAction.OnDismissSampleBanner ->
                 viewModelScope.launch { sampleDataPreferences.setSampleDataBannerDismissed(true) }
             is RosterAction.OnUploadCsv -> Unit
+            is RosterAction.OnOpenGroup -> Unit
             // Navigation actions handled by the screen composable
             is RosterAction.OnNavigateToAthleteReport -> Unit
             is RosterAction.OnNavigateBack -> Unit

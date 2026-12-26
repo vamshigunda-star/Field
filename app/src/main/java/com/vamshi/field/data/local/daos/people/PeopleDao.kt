@@ -75,6 +75,30 @@ interface PeopleDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addMemberToGroup(crossRef: GroupMemberCrossRef)
 
+    /** ABORT, not [insertGroup]'s REPLACE: an import only ever creates new groups. */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertGroups(groups: List<GroupEntity>)
+
+    /** IGNORE: a membership that already exists stays as it is. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addMembersToGroups(crossRefs: List<GroupMemberCrossRef>)
+
+    /**
+     * CSV import with groups, in one transaction. Order is load-bearing: memberships hold foreign
+     * keys to both the new groups and the new athletes, so those land first. Any failure rolls the
+     * whole import back — no half-created groups or ungrouped half-rosters.
+     */
+    @Transaction
+    suspend fun importRoster(
+        groups: List<GroupEntity>,
+        individuals: List<IndividualEntity>,
+        memberships: List<GroupMemberCrossRef>,
+    ) {
+        if (groups.isNotEmpty()) insertGroups(groups)
+        if (individuals.isNotEmpty()) insertIndividuals(individuals)
+        if (memberships.isNotEmpty()) addMembersToGroups(memberships)
+    }
+
     @Delete
     suspend fun removeMemberFromGroup(crossRef: GroupMemberCrossRef)
 

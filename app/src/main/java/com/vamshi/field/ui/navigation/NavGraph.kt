@@ -44,6 +44,7 @@ import com.vamshi.field.ui.leaderboard.LeaderboardScreen
 import com.vamshi.field.ui.quicktest.QuickTestScreen
 import com.vamshi.field.ui.recommendations.RecommendationsScreen
 import com.vamshi.field.ui.report.ReportScreen
+import com.vamshi.field.ui.roster.GroupDetailsScreen
 import com.vamshi.field.ui.roster.ImportAthletesScreen
 import com.vamshi.field.ui.roster.RosterScreen
 import com.vamshi.field.ui.session.SessionReportScreen
@@ -58,7 +59,8 @@ import com.vamshi.field.ui.tour.TourNavRequest
 private const val OPEN_EVENT_ID = "open_event_id"
 private const val OPEN_EVENT_GROUP_ID = "open_event_group_id"
 private const val OPEN_ATHLETE_ID = "open_athlete_id"
-private const val IMPORTED_ATHLETE_COUNT = "imported_athlete_count"
+/** The CSV import's one-line summary, handed back to the screen that opened it. */
+private const val IMPORT_SUMMARY = "import_summary"
 
 private val MainTabRoutes = setOf(
     Screen.Dashboard.route,
@@ -210,8 +212,8 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
         }
 
         composable(Screen.Roster.route) { entry ->
-            val importedAthleteCount by entry.savedStateHandle
-                .getStateFlow<Int?>(IMPORTED_ATHLETE_COUNT, null).collectAsState()
+            val importSummary by entry.savedStateHandle
+                .getStateFlow<String?>(IMPORT_SUMMARY, null).collectAsState()
 
             RosterScreen(
                 showNavigationIcon = navController.rememberShowBack(entry),
@@ -226,20 +228,53 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
                     navController.navigate(Screen.QuickTest.createRoute(aId, testIds))
                 },
                 onNavigateToImportCsv = {
-                    navController.navigate(Screen.ImportAthletes.route) { launchSingleTop = true }
+                    navController.navigate(Screen.ImportAthletes.createRoute()) { launchSingleTop = true }
                 },
-                importedAthleteCount = importedAthleteCount,
-                onImportedAthleteCountConsumed = { entry.savedStateHandle.remove<Int>(IMPORTED_ATHLETE_COUNT) }
+                onNavigateToGroup = { groupId ->
+                    navController.navigate(Screen.GroupDetails.createRoute(groupId)) { launchSingleTop = true }
+                },
+                importSummary = importSummary,
+                onImportSummaryConsumed = { entry.savedStateHandle.remove<String>(IMPORT_SUMMARY) }
             )
         }
 
-        composable(Screen.ImportAthletes.route) {
+        composable(
+            route = Screen.ImportAthletes.route,
+            arguments = listOf(
+                navArgument("groupId") { type = NavType.StringType; nullable = true; defaultValue = null }
+            )
+        ) {
             ImportAthletesScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onImported = { count ->
-                    navController.previousBackStackEntry?.savedStateHandle?.set(IMPORTED_ATHLETE_COUNT, count)
+                onImported = { summary ->
+                    navController.previousBackStackEntry?.savedStateHandle?.set(IMPORT_SUMMARY, summary)
                     navController.popBackStack()
                 }
+            )
+        }
+
+        composable(
+            route = Screen.GroupDetails.route,
+            arguments = listOf(navArgument("groupId") { type = NavType.StringType })
+        ) { entry ->
+            val importSummary by entry.savedStateHandle
+                .getStateFlow<String?>(IMPORT_SUMMARY, null).collectAsState()
+            GroupDetailsScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onUploadCsv = { groupId ->
+                    navController.navigate(Screen.ImportAthletes.createRoute(groupId)) { launchSingleTop = true }
+                },
+                onStartTesting = { groupId ->
+                    navController.navigate(Screen.CreateEvent.createRoute(groupId = groupId))
+                },
+                onViewReport = { groupId ->
+                    navController.navigate(Screen.GroupOverview.createRoute(groupId))
+                },
+                onOpenAthlete = { athleteId ->
+                    navController.navigate(Screen.AthleteDashboard.createRoute(athleteId))
+                },
+                importSummary = importSummary,
+                onImportSummaryConsumed = { entry.savedStateHandle.remove<String>(IMPORT_SUMMARY) }
             )
         }
 

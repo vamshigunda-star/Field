@@ -1,5 +1,6 @@
 package com.vamshi.field.domain.model.people.csv
 
+import com.vamshi.field.domain.model.demo.DemoDataIds
 import com.vamshi.field.domain.model.people.BiologicalSex
 import java.time.DateTimeException
 import java.time.LocalDate
@@ -8,15 +9,23 @@ import java.util.Locale
 
 /**
  * Checks a whole athlete CSV and either returns every athlete or every problem — never a mix.
- * Pure: no repository, no clock. [existing] are the duplicate keys of athletes already on the
- * roster; [today] is the coach's local date.
+ * Pure: no repository, no clock. [existing] maps the duplicate key of each athlete already on the
+ * roster to their id; [today] is the coach's local date.
+ *
+ * A row that matches an athlete already on the roster is refused — unless it puts them in a group
+ * (the `group` column, or [targetGroupName] when the file is uploaded from a group). Then the row
+ * adds the existing athlete to that group instead of creating a second record.
+ *
+ * [targetGroupName] is set when the file is uploaded from a group's screen: every row goes into
+ * that group, and a `group` value naming any other group is an error rather than a silent move.
  */
 object AthleteCsvValidator {
 
     fun validate(
         text: String,
-        existing: Set<AthleteDuplicateKey>,
+        existing: Map<AthleteDuplicateKey, String>,
         today: LocalDate,
+        targetGroupName: String? = null,
     ): AthleteCsvValidation {
         val records = Rfc4180Reader.read(text)
         if (records.isEmpty()) return invalid(null, "The file is empty. It needs a header row and at least one athlete.")
@@ -55,7 +64,7 @@ object AthleteCsvValidator {
                 continue
             }
 
-            fun value(name: String) = record.fields[column.getValue(name)].trim()
+            fun value(name: String) = column[name]?.let { record.fields[it].trim() }.orEmpty()
             val rowErrors = mutableListOf<String>()
 
             val firstName = value(AthleteCsvFormat.FIRST_NAME)
@@ -79,16 +88,33 @@ object AthleteCsvValidator {
 
             val medicalAlert = value(AthleteCsvFormat.MEDICAL_ALERT).ifEmpty { null }
 
+            val fileGroup = value(AthleteCsvFormat.GROUP).replace(WHITESPACE, " ").ifEmpty { null }
+            if (targetGroupName != null && fileGroup != null &&
+                ImportGroups.key(fileGroup) != ImportGroups.key(targetGroupName)
+            ) {
+                rowErrors += "group is \"$fileGroup\", but this file is being added to \"$targetGroupName\". " +
+                    "Leave the group column blank, or upload the file from the Roster to use other groups."
+            }
+            val groupName = targetGroupName ?: fileGroup
+
             if (rowErrors.isEmpty() && dateOfBirth != null && sex != null) {
-                val row = AthleteImportRow(record.line, firstName, lastName, dateOfBirth, sex, email, medicalAlert)
+                val row = AthleteImportRow(record.line, firstName, lastName, dateOfBirth, sex, email, medicalAlert, groupName)
                 val key = AthleteDuplicateKey.of(row)
                 val earlierLine = firstLineByKey[key]
+                val existingId = existing[key]
                 when {
-                    earlierLine != null -> rowErrors += "Same athlete as line $earlierLine (same name and date of birth)."
-                    key in existing -> rowErrors += "$firstName $lastName, born $dateOfBirth, is already on your roster."
-                    else -> {
+                    earlierLine != null -> rowErrors += "Same athlete as line $earlierLine (same name and date of birth). " +
+                        "List each athlete once; to put someone in a second group, upload that group's file separately."
+                    existingId == null -> {
                         firstLineByKey[key] = record.line
                         rows += row
+                    }
+                    groupName == null -> rowErrors += "$firstName $lastName, born $dateOfBirth, is already on your roster."
+                    DemoDataIds.isSampleAthlete(existingId) ->
+                        rowErrors += "$firstName $lastName is a sample athlete and can't be added to your groups."
+                    else -> {
+                        firstLineByKey[key] = record.line
+                        rows += row.copy(existingAthleteId = existingId)
                     }
                 }
             }
@@ -104,11 +130,14 @@ object AthleteCsvValidator {
         headers.forEachIndexed { index, header ->
             when {
                 header.isEmpty() -> errors += CsvRowError(line, "Column ${index + 1} has no header. Remove the empty column or any trailing comma.")
-                header !in AthleteCsvFormat.HEADERS -> errors += CsvRowError(line, "Unknown column \"$header\". Only the six template columns are allowed.")
+                header !in AthleteCsvFormat.HEADERS -> errors += CsvRowError(
+                    line,
+                    "Unknown column \"$header\". Only the template columns are allowed: ${AthleteCsvFormat.HEADERS.joinToString(", ")}.",
+                )
                 !seen.add(header) -> errors += CsvRowError(line, "Column \"$header\" appears more than once.")
             }
         }
-        AthleteCsvFormat.HEADERS.filterNot { it in headers }.forEach { missing ->
+        AthleteCsvFormat.CORE_HEADERS.filterNot { it in headers }.forEach { missing ->
             val kind = if (missing in AthleteCsvFormat.REQUIRED_HEADERS) "required" else "optional, but the header must be there even if the column is empty"
             errors += CsvRowError(line, "Missing column \"$missing\" ($kind).")
         }
@@ -154,4 +183,5 @@ object AthleteCsvValidator {
     private val ISO_DATE_SHAPE = Regex("\\d{4}-\\d{2}-\\d{2}")
     private val OTHER_DATE_SHAPE = Regex("\\d{1,4}[/.\\-]\\d{1,2}[/.\\-]\\d{1,4}")
     private val EMAIL = Regex("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
+    private val WHITESPACE = Regex("\\s+")
 }
