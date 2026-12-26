@@ -4,7 +4,13 @@ import com.vamshi.field.ui.components.FieldOutlinedButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -13,9 +19,9 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -23,6 +29,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.vamshi.field.domain.model.standards.FitnessTest
+import com.vamshi.field.domain.model.standards.RecommendationCategory
+import com.vamshi.field.ui.theme.FieldMotion
 import com.vamshi.field.ui.components.AppTopBar
 import com.vamshi.field.ui.components.CategoryDescription
 import com.vamshi.field.ui.components.testing.CategoryAccordionHeader
@@ -168,7 +176,69 @@ private fun RecommendationsBody(
     onAction: (RecommendationsAction) -> Unit,
     padding: PaddingValues
 ) {
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+
+    // Tests are fetched for the selected category only, so remember each category's last loaded
+    // list: a category held open while it scrolls away (below) keeps showing its own tests.
+    val loadedTests = remember { mutableStateMapOf<String, List<FitnessTest>>() }
+    LaunchedEffect(uiState.testsCategoryId, uiState.recommendedTests) {
+        uiState.testsCategoryId?.let { loadedTests[it] = uiState.recommendedTests }
+    }
+
+    // Same single-open switch as the Test Library (see TestLibraryBody for the full reasoning).
+    // Each category is ONE lazy item, and the LazyColumn anchors on its first visible item, so
+    // if the open category A (above B) shrank while on screen, B would be yanked up and the list
+    // would land mid-way through B's tests. Instead:
+    //  1. Tap B: B unfolds under its header, A stays visually open ([collapsingId]), and the list
+    //     scrolls B's header smoothly to the top, so B always starts from its first test.
+    //  2. Once A is entirely above the viewport: pin the list on its first visible item and drop
+    //     A in the same frame. Items before the first visible one can change size without moving
+    //     anything on screen, so the collapse is invisible.
+    var collapsingId by remember { mutableStateOf<String?>(null) }
+    var switchJob by remember { mutableStateOf<Job?>(null) }
+    var switchToken by remember { mutableIntStateOf(0) }
+    val onToggleCategory: (RecommendationCategory) -> Unit = { category ->
+        val openId = uiState.selectedCategory?.id
+        if (category.id == openId) {
+            // Closing: the body shrinks below a header that doesn't move.
+            onAction(RecommendationsAction.OnToggleCategory(category))
+        } else {
+            switchJob?.cancel()
+            val targetIndex = uiState.categories.indexOfFirst { it.id == category.id }
+            val openIndex = uiState.categories.indexOfFirst { it.id == openId }
+            val header = listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.key == "category_${category.id}" }
+            // Only an open category ABOVE the target can push it; one below just shrinks.
+            collapsingId = if (openIndex in 0 until targetIndex) openId else null
+            onAction(RecommendationsAction.OnToggleCategory(category))
+            if (header != null) {
+                val token = ++switchToken
+                switchJob = scope.launch {
+                    try {
+                        listState.animateScrollBy(header.offset.toFloat(), FieldMotion.defaultSpatial())
+                    } finally {
+                        // A newer tap owns collapsingId now — leave it alone.
+                        if (token == switchToken) {
+                            // If the coach grabbed the list, don't fight their drag with a pin.
+                            if (!listState.isScrollInProgress) {
+                                listState.requestScrollToItem(
+                                    listState.firstVisibleItemIndex,
+                                    listState.firstVisibleItemScrollOffset
+                                )
+                            }
+                            collapsingId = null
+                        }
+                    }
+                }
+            } else {
+                collapsingId = null
+            }
+        }
+    }
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -179,29 +249,52 @@ private fun RecommendationsBody(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         uiState.categories.forEach { category ->
-            val isExpanded = category.id == uiState.selectedCategory?.id
-
-            item(key = "category_${category.id}") {
-                CategoryAccordionHeader(
-                    name = category.name,
-                    totalCount = uiState.recommendedTests.size.takeIf { isExpanded },
-                    isExpanded = isExpanded,
-                    onClick = { onAction(RecommendationsAction.OnToggleCategory(category)) },
-                    subtitle = "Tap to view recommended tests".takeIf { !isExpanded }
-                )
+            val isSelected = category.id == uiState.selectedCategory?.id
+            val isExpanded = isSelected || category.id == collapsingId // held open until off-screen
+            // Null while this category's tests are still loading.
+            val tests = if (isSelected) {
+                uiState.recommendedTests.takeIf { uiState.testsCategoryId == category.id }
+            } else {
+                loadedTests[category.id]
             }
 
-            if (isExpanded) {
-                item(key = "description_${category.id}") {
-                    CategoryDescription(description = category.description)
-                }
-                if (uiState.recommendedTests.isEmpty()) {
-                    item(key = "empty_${category.id}") {
-                        EmptyRecommendationsState(category.name)
-                    }
-                } else {
-                    items(uiState.recommendedTests, key = { it.id }) { test ->
-                        RecommendedTestPreviewCard(test = test, modifier = Modifier.padding(top = 8.dp))
+            item(key = "category_${category.id}") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CategoryAccordionHeader(
+                        name = category.name,
+                        totalCount = tests?.size?.takeIf { isExpanded },
+                        isExpanded = isExpanded,
+                        onClick = { onToggleCategory(category) },
+                        subtitle = "Tap to view recommended tests".takeIf { !isExpanded }
+                    )
+
+                    AnimatedVisibility(
+                        visible = isExpanded,
+                        // Unfold/fold from the TOP, under the header.
+                        enter = expandVertically(
+                            animationSpec = FieldMotion.defaultSpatial(),
+                            expandFrom = Alignment.Top
+                        ) + fadeIn(FieldMotion.defaultEffects()),
+                        exit = shrinkVertically(
+                            animationSpec = FieldMotion.defaultSpatial(),
+                            shrinkTowards = Alignment.Top
+                        ) + fadeOut(FieldMotion.defaultEffects())
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CategoryDescription(description = category.description)
+                            when {
+                                tests == null -> Unit // still loading
+                                tests.isEmpty() -> EmptyRecommendationsState(category.name)
+                                else -> tests.forEach { test ->
+                                    key(test.id) {
+                                        RecommendedTestPreviewCard(
+                                            test = test,
+                                            modifier = Modifier.padding(top = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

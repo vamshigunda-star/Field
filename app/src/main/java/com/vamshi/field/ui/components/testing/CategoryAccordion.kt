@@ -62,6 +62,7 @@ fun CategoryAccordionHeader(
     selectedCount: Int = 0,
     subtitle: String? = null,
     isDocked: Boolean = false,
+    titleFontWeight: FontWeight = FontWeight.SemiBold,
     // Whole-category select box. Null (the default) renders no box, so screens without a
     // selection concept are unaffected. The box is its own touch target: tapping it never
     // expands the card, and tapping the card never changes the selection.
@@ -139,7 +140,7 @@ fun CategoryAccordionHeader(
                 Text(
                     text = name,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = titleFontWeight,
                     fontSize = 15.5.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,

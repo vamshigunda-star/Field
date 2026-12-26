@@ -19,6 +19,9 @@ data class RecommendationsUiState(
     val categories: List<RecommendationCategory> = emptyList(),
     val selectedCategory: RecommendationCategory? = null,
     val recommendedTests: List<FitnessTest> = emptyList(),
+    // The category [recommendedTests] were loaded for. Null while the selected category's tests
+    // are still loading, so the screen never shows one category's tests under another's header.
+    val testsCategoryId: String? = null,
     val isLoading: Boolean = true,
     val errorMessage: String? = null
 )
@@ -71,9 +74,11 @@ class RecommendationsViewModel @Inject constructor(
                 val collapsing = _uiState.value.selectedCategory?.id == action.category.id
                 testsJob?.cancel()
                 if (collapsing) {
-                    _uiState.update { it.copy(selectedCategory = null, recommendedTests = emptyList()) }
+                    _uiState.update { it.copy(selectedCategory = null, recommendedTests = emptyList(), testsCategoryId = null) }
                 } else {
-                    _uiState.update { it.copy(selectedCategory = action.category) }
+                    _uiState.update {
+                        it.copy(selectedCategory = action.category, recommendedTests = emptyList(), testsCategoryId = null)
+                    }
                     loadRecommendedTests(action.category.id)
                 }
             }
@@ -89,7 +94,7 @@ class RecommendationsViewModel @Inject constructor(
             getRecommendations.getRecommendedTests(categoryId)
                 .catch { e -> _uiState.update { it.copy(errorMessage = e.message) } }
                 .collect { tests ->
-                    _uiState.update { it.copy(recommendedTests = tests) }
+                    _uiState.update { it.copy(recommendedTests = tests, testsCategoryId = categoryId) }
                 }
         }
     }

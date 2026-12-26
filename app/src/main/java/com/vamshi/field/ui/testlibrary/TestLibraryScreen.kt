@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.vamshi.field.domain.model.standards.FitnessTest
@@ -521,7 +522,8 @@ private fun TestLibraryBody(
                                         totalCount = categoryTests.size,
                                         isExpanded = isExpanded,
                                         onClick = { onToggleCategory(category.id) },
-                                        isDocked = true
+                                        isDocked = true,
+                                        titleFontWeight = FontWeight.Bold
                                     )
 
                                     AnimatedVisibility(
@@ -687,7 +689,8 @@ private fun NetflixTestCard(
                         Text(
                             text = "CUSTOM",
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.5.sp,
                             color = Color.White,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
@@ -716,7 +719,8 @@ private fun NetflixTestCard(
                             Text(
                                 text = "Video Guide",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 10.5.sp,
                                 color = Color.White
                             )
                         }
@@ -766,7 +770,7 @@ private fun NetflixTestCard(
             ) {
                 Text(
                     text = test.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp),
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     maxLines = 1,
@@ -782,21 +786,19 @@ private fun NetflixTestCard(
 
                     Text(
                         text = indicatorText,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodySmall,
                         color = indicatorColor
                     )
 
                     Text(
                         text = "•",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.5f)
                     )
 
                     Text(
                         text = test.unit,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.8f)
                     )
                 }
