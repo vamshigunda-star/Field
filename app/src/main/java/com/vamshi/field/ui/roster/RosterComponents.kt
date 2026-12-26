@@ -1,7 +1,14 @@
 package com.vamshi.field.ui.roster
 
 import com.vamshi.field.ui.theme.primaryText
+import com.vamshi.field.ui.components.FieldOutlinedButton
 import com.vamshi.field.ui.components.FieldTextButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.vamshi.field.domain.model.people.AgeBracket
 import com.vamshi.field.ui.util.countOf
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.*
@@ -38,7 +45,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import com.vamshi.field.domain.model.people.BiologicalSex
 import com.vamshi.field.domain.model.people.Group
 import com.vamshi.field.domain.model.people.Individual
-import com.vamshi.field.ui.components.AppFilterChip
 import com.vamshi.field.ui.components.SampleBadge
 import com.vamshi.field.ui.components.SampleDataBanner
 import com.vamshi.field.domain.model.demo.DemoDataIds
@@ -52,67 +58,45 @@ fun RosterTabRow(
     athleteCount: Int,
     groupCount: Int
 ) {
+    val isDark = isSystemInDarkTheme()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .height(48.dp)
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.35f else 0.6f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.40f else 0.65f), RoundedCornerShape(50))
+            .padding(4.dp)
+            .selectableGroup()
     ) {
-        AppFilterChip(
-            label = "Athletes ($athleteCount)",
-            isSelected = currentTab == RosterTab.ATHLETES,
-            onClick = { onTabSelected(RosterTab.ATHLETES) }
-        )
-        AppFilterChip(
-            label = "Groups ($groupCount)",
-            isSelected = currentTab == RosterTab.GROUPS,
-            onClick = { onTabSelected(RosterTab.GROUPS) }
-        )
+        RosterTabSegment("Athletes ($athleteCount)", currentTab == RosterTab.ATHLETES) { onTabSelected(RosterTab.ATHLETES) }
+        RosterTabSegment("Groups ($groupCount)", currentTab == RosterTab.GROUPS) { onTabSelected(RosterTab.GROUPS) }
     }
 }
 
 @Composable
-fun AthleteFilterRow(
-    selectedSexFilters: Set<BiologicalSex>,
-    selectedAgeRange: AthleteAgeRange?,
-    onSexToggled: (BiologicalSex) -> Unit,
-    onAgeRangeSelected: (AthleteAgeRange?) -> Unit
-) {
-    Column(
+private fun RowScope.RosterTabSegment(label: String, selected: Boolean, onClick: () -> Unit) {
+    val container by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        label = "segmentContainer"
+    )
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(50))
+            .background(container)
+            .selectable(selected = selected, onClick = onClick, role = Role.Tab),
+        contentAlignment = Alignment.Center
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppFilterChip(
-                label = "Male",
-                isSelected = BiologicalSex.MALE in selectedSexFilters,
-                onClick = { onSexToggled(BiologicalSex.MALE) }
-            )
-            AppFilterChip(
-                label = "Female",
-                isSelected = BiologicalSex.FEMALE in selectedSexFilters,
-                onClick = { onSexToggled(BiologicalSex.FEMALE) }
-            )
-        }
-        // Scrolls rather than splitting the width five ways: equal weights truncated
-        // "Adults 20-40" and "Adults 41-62" to an identical "Adults".
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            AthleteAgeRange.entries.forEach { range ->
-                AppFilterChip(
-                    label = range.label,
-                    isSelected = selectedAgeRange == range,
-                    onClick = { onAgeRangeSelected(if (selectedAgeRange == range) null else range) },
-                    compact = true
-                )
-            }
-        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
     }
 }
 
@@ -121,19 +105,53 @@ fun AthleteTabContent(
     uiState: RosterUiState,
     onAction: (RosterAction) -> Unit
 ) {
+    val filters = uiState.athleteFilters
     Column(modifier = Modifier.fillMaxSize()) {
-        SearchBar(
-            query = uiState.athleteSearchQuery,
-            onQueryChange = { onAction(RosterAction.OnAthleteSearchQueryChanged(it)) },
-            placeholder = "Search athletes..."
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SearchBar(
+                query = uiState.athleteSearchQuery,
+                onQueryChange = { onAction(RosterAction.OnAthleteSearchQueryChanged(it)) },
+                placeholder = "Search athletes...",
+                modifier = Modifier.weight(1f)
+            )
+            FilterButton(
+                activeCount = filters.activeFilterCount,
+                onClick = { onAction(RosterAction.OnOpenFilterSheet) }
+            )
+        }
 
-        AthleteFilterRow(
-            selectedSexFilters = uiState.selectedSexFilters,
-            selectedAgeRange = uiState.selectedAgeRange,
-            onSexToggled = { onAction(RosterAction.OnSexFilterToggled(it)) },
-            onAgeRangeSelected = { onAction(RosterAction.OnAgeRangeFilterSelected(it)) }
-        )
+        if (filters.hasActiveFilters) {
+            AppliedFiltersRow(
+                filters = filters,
+                groups = uiState.groups,
+                onAction = onAction
+            )
+            Text(
+                "Showing ${uiState.filteredAthletes.size} of ${countOf(uiState.allAthletes.size, "athlete")}",
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        val noMatches = uiState.filteredAthletes.isEmpty() && uiState.allAthletes.isNotEmpty() &&
+            (filters.hasActiveFilters || uiState.athleteSearchQuery.isNotBlank())
+        if (noMatches) {
+            NoMatchingAthletes(
+                hasFilters = filters.hasActiveFilters,
+                onReset = {
+                    onAction(RosterAction.OnClearFilters)
+                    onAction(RosterAction.OnAthleteSearchQueryChanged(""))
+                }
+            )
+            return@Column
+        }
 
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
@@ -163,16 +181,315 @@ fun AthleteTabContent(
                     onClick = { onAction(RosterAction.OnNavigateToAthleteReport(athlete.id)) }
                 )
             }
-            item {
-                Text(
-                    "← Swipe left to delete",
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (uiState.filteredAthletes.isNotEmpty()) {
+                item {
+                    Text(
+                        "← Swipe left to delete",
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             item { Spacer(modifier = Modifier.height(80.dp)) }
+        }
+    }
+}
+
+/** Square button beside the search field; the badge counts the filter facets in use. */
+@Composable
+fun FilterButton(activeCount: Int, onClick: () -> Unit) {
+    val isDark = isSystemInDarkTheme()
+    val active = activeCount > 0
+    val primary = MaterialTheme.colorScheme.primary
+    BadgedBox(
+        badge = {
+            if (active) {
+                Badge(containerColor = primary, contentColor = Color.White) { Text("$activeCount") }
+            }
+        }
+    ) {
+        Surface(
+            onClick = onClick,
+            modifier = Modifier
+                .size(56.dp)
+                .semantics {
+                    contentDescription = if (active) "Filters, ${countOf(activeCount, "filter")} on" else "Filters"
+                },
+            shape = RoundedCornerShape(16.dp),
+            color = primary.copy(
+                alpha = when {
+                    active && isDark -> 0.26f
+                    active -> 0.18f
+                    isDark -> 0.16f
+                    else -> 0.10f
+                }
+            ),
+            border = BorderStroke(1.dp, if (active) primary else primary.copy(alpha = 0.25f))
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primaryText)
+            }
+        }
+    }
+}
+
+/** One removable chip per applied choice, shown only while something is filtered. */
+@Composable
+private fun AppliedFiltersRow(
+    filters: AthleteFilters,
+    groups: List<Group>,
+    onAction: (RosterAction) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        filters.sexes.sortedBy { it.ordinal }.forEach { sex ->
+            AppliedFilterChip(sex.filterLabel) { onAction(RosterAction.OnRemoveSexFilter(sex)) }
+        }
+        filters.ageBrackets.sortedBy { it.ordinal }.forEach { bracket ->
+            AppliedFilterChip(bracket.filterLabel) { onAction(RosterAction.OnRemoveAgeBracketFilter(bracket)) }
+        }
+        groups.filter { it.id in filters.groupIds }.forEach { group ->
+            AppliedFilterChip(group.name) { onAction(RosterAction.OnRemoveGroupFilter(group.id)) }
+        }
+        FieldTextButton(onClick = { onAction(RosterAction.OnClearFilters) }) {
+            Text("Clear all", fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun AppliedFilterChip(label: String, onRemove: () -> Unit) {
+    val isDark = isSystemInDarkTheme()
+    InputChip(
+        selected = true,
+        onClick = onRemove,
+        label = { Text(label, fontWeight = FontWeight.Medium, maxLines = 1) },
+        trailingIcon = {
+            Icon(Icons.Default.Close, contentDescription = "Remove $label filter", modifier = Modifier.size(16.dp))
+        },
+        shape = RoundedCornerShape(10.dp),
+        colors = InputChipDefaults.inputChipColors(
+            selectedContainerColor = ElectricBlue.copy(alpha = if (isDark) 0.18f else 0.10f),
+            selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+            selectedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        border = BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.6f))
+    )
+}
+
+@Composable
+private fun NoMatchingAthletes(hasFilters: Boolean, onReset: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            Icons.Default.SearchOff,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(40.dp)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            "No athletes match",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            if (hasFilters) "Try removing a filter or changing the search." else "Try a different name.",
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        FieldOutlinedButton(onClick = onReset) {
+            Text(if (hasFilters) "Reset filters" else "Clear search")
+        }
+    }
+}
+
+/**
+ * The Filters sheet. It edits [draft], a copy the ViewModel holds while the sheet is open:
+ * Show commits it, while the close button, a tap outside or a swipe down throw it away.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AthleteFiltersSheet(
+    draft: AthleteFilters,
+    matchCount: Int,
+    groups: List<Group>,
+    showUnspecifiedSex: Boolean,
+    onDraftChange: (AthleteFilters) -> Unit,
+    onApply: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline) },
+        // The footer pads for the navigation bar itself, so the button sits above it.
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Filters",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                FieldTextButton(onClick = { onDraftChange(AthleteFilters()) }, enabled = !draft.isDefault) {
+                    Text("Clear all", fontWeight = FontWeight.SemiBold)
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Close filters")
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 16.dp)
+            ) {
+                val sexes = if (showUnspecifiedSex) BiologicalSex.entries
+                else listOf(BiologicalSex.MALE, BiologicalSex.FEMALE)
+                FilterSection("Gender") {
+                    sexes.forEach { sex ->
+                        FilterOptionChip(sex.filterLabel, sex in draft.sexes) {
+                            onDraftChange(draft.copy(sexes = draft.sexes.toggle(sex)))
+                        }
+                    }
+                }
+
+                FilterSection("Age group") {
+                    FilterOptionChip("All Ages", draft.ageBrackets.isEmpty()) {
+                        onDraftChange(draft.copy(ageBrackets = emptySet()))
+                    }
+                    AgeBracket.entries.forEach { bracket ->
+                        FilterOptionChip(bracket.filterLabel, bracket in draft.ageBrackets) {
+                            onDraftChange(draft.copy(ageBrackets = draft.ageBrackets.toggle(bracket)))
+                        }
+                    }
+                }
+
+                if (groups.isNotEmpty()) {
+                    FilterSection("Teams & groups") {
+                        groups.forEach { group ->
+                            FilterOptionChip(group.name, group.id in draft.groupIds) {
+                                onDraftChange(draft.copy(groupIds = draft.groupIds.toggle(group.id)))
+                            }
+                        }
+                    }
+                }
+
+                FilterSection("Sort by") {
+                    AthleteSortOrder.entries.forEach { order ->
+                        FilterOptionChip(order.label, draft.sortOrder == order) {
+                            onDraftChange(draft.copy(sortOrder = order))
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Button(
+                onClick = onApply,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 12.dp)
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = Color.White
+                )
+            ) {
+                Text("Show ${countOf(matchCount, "athlete")}", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+private fun <T> Set<T>.toggle(item: T): Set<T> = if (item in this) this - item else this + item
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterSection(title: String, content: @Composable FlowRowScope.() -> Unit) {
+    Text(
+        title.uppercase(),
+        modifier = Modifier.padding(top = 20.dp, bottom = 10.dp),
+        style = MaterialTheme.typography.labelMedium,
+        letterSpacing = 1.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // No extra gap: each chip's 48dp touch target already leaves 8dp between 40dp rows.
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun FilterOptionChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val isDark = isSystemInDarkTheme()
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 40.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = when {
+            selected -> ElectricBlue.copy(alpha = if (isDark) 0.18f else 0.10f)
+            isDark -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            else -> MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(
+            1.dp,
+            if (selected) ElectricBlue else MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.60f else 1f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (selected) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primaryText,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
@@ -660,14 +977,26 @@ fun AvatarStack(members: List<Individual>) {
 }
 
 @Composable
-fun SearchBar(query: String, onQueryChange: (String) -> Unit, placeholder: String) {
+fun SearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+) {
     val isDark = isSystemInDarkTheme()
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxWidth(),
         placeholder = { Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant) },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = "Clear search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        } else null,
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
             unfocusedContainerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface,

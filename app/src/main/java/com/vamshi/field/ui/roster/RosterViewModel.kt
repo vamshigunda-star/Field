@@ -32,22 +32,14 @@ enum class RosterTab {
     ATHLETES, GROUPS
 }
 
-/**
- * The roster filter uses the same brackets as the norm tables, so "Adolescence" on a chip
- * and "Adolescence" in a norm lookup mean the same span of ages. Kept as an alias rather
- * than a rename so existing call sites are untouched.
- */
-typealias AthleteAgeRange = AgeBracket
-
-private fun matchesAgeRange(individual: Individual, range: AthleteAgeRange): Boolean =
-    individual.currentAge in range
-
 data class RosterUiState(
     val currentTab: RosterTab = RosterTab.ATHLETES,
     val athleteSearchQuery: String = "",
     val groupSearchQuery: String = "",
-    val selectedSexFilters: Set<BiologicalSex> = emptySet(),
-    val selectedAgeRange: AthleteAgeRange? = null,
+    /** Committed filters and sort. Age brackets are the norm tables' own [AgeBracket]s. */
+    val athleteFilters: AthleteFilters = AthleteFilters(),
+    /** The Filters sheet's uncommitted edits; non-null exactly while the sheet is open. */
+    val filterDraft: AthleteFilters? = null,
     val selectedAthleteIds: Set<String> = emptySet(),
     val expandedGroupIds: Set<String> = emptySet(),
     val groups: List<Group> = emptyList(),
@@ -80,14 +72,16 @@ data class RosterUiState(
     val showSampleDataBanner: Boolean = showSampleData && !sampleBannerDismissed &&
         (allAthletes.any { DemoDataIds.isSampleAthlete(it.id) } || groups.any { DemoDataIds.isSampleGroup(it.id) })
 
-    val filteredAthletes: List<Individual> = allAthletes
-        .filter {
-            athleteSearchQuery.isBlank() ||
-                it.firstName.contains(athleteSearchQuery, ignoreCase = true) ||
-                it.lastName.contains(athleteSearchQuery, ignoreCase = true)
-        }
-        .filter { selectedSexFilters.isEmpty() || it.sex in selectedSexFilters }
-        .filter { selectedAgeRange == null || matchesAgeRange(it, selectedAgeRange) }
+    val filteredAthletes: List<Individual> =
+        filterAndSortAthletes(allAthletes, athleteSearchQuery, athleteFilters, athleteGroups)
+
+    /** The sheet's "Show N athletes": what the list would hold if the draft were applied. */
+    val draftMatchCount: Int = filterDraft?.let {
+        countMatchingAthletes(allAthletes, athleteSearchQuery, it, athleteGroups)
+    } ?: 0
+
+    /** Unspecified is offered as a filter only when some athlete actually has it. */
+    val hasUnspecifiedSex: Boolean = allAthletes.any { it.sex == BiologicalSex.UNSPECIFIED }
 
     val filteredGroups: List<Group> = if (groupSearchQuery.isBlank()) {
         groups
@@ -100,8 +94,18 @@ sealed interface RosterAction {
     data class OnTabSelected(val tab: RosterTab) : RosterAction
     data class OnAthleteSearchQueryChanged(val query: String) : RosterAction
     data class OnGroupSearchQueryChanged(val query: String) : RosterAction
-    data class OnSexFilterToggled(val sex: BiologicalSex) : RosterAction
-    data class OnAgeRangeFilterSelected(val range: AthleteAgeRange?) : RosterAction
+    /** Opens the Filters sheet with a draft copied from the committed filters. */
+    data object OnOpenFilterSheet : RosterAction
+    /** Closes the sheet and discards the draft. */
+    data object OnDismissFilterSheet : RosterAction
+    data class OnFilterDraftChanged(val draft: AthleteFilters) : RosterAction
+    /** The sheet's Show button: commits the draft in one step. */
+    data object OnApplyFilterDraft : RosterAction
+    /** The applied-filter row's Clear all and the empty state's reset. Keeps the sort. */
+    data object OnClearFilters : RosterAction
+    data class OnRemoveSexFilter(val sex: BiologicalSex) : RosterAction
+    data class OnRemoveAgeBracketFilter(val bracket: AgeBracket) : RosterAction
+    data class OnRemoveGroupFilter(val groupId: String) : RosterAction
     data class OnToggleAthleteSelection(val id: String) : RosterAction
     /** Expands a group card in place. Only the app tour uses it now; a coach's tap opens [OnOpenGroup]. */
     data class OnToggleGroupExpansion(val id: String) : RosterAction
@@ -207,6 +211,13 @@ class RosterViewModel @Inject constructor(
                             selectedGroup = selected,
                             expandedGroupIds = current.expandedGroupIds.filterTo(mutableSetOf()) { it in ids },
                             groupMembers = current.groupMembers.filterKeys { it in ids },
+                            // Nor filter by: a deleted or hidden group would match nobody, invisibly.
+                            athleteFilters = current.athleteFilters.copy(
+                                groupIds = current.athleteFilters.groupIds.filterTo(mutableSetOf()) { it in ids }
+                            ),
+                            filterDraft = current.filterDraft?.let { draft ->
+                                draft.copy(groupIds = draft.groupIds.filterTo(mutableSetOf()) { it in ids })
+                            },
                             isLoading = false
                         )
                     }
@@ -268,15 +279,21 @@ class RosterViewModel @Inject constructor(
             is RosterAction.OnTabSelected -> _uiState.update { it.copy(currentTab = action.tab) }
             is RosterAction.OnAthleteSearchQueryChanged -> _uiState.update { it.copy(athleteSearchQuery = action.query) }
             is RosterAction.OnGroupSearchQueryChanged -> _uiState.update { it.copy(groupSearchQuery = action.query) }
-            is RosterAction.OnSexFilterToggled -> _uiState.update { current ->
-                val newFilters = if (action.sex in current.selectedSexFilters) {
-                    current.selectedSexFilters - action.sex
-                } else {
-                    current.selectedSexFilters + action.sex
-                }
-                current.copy(selectedSexFilters = newFilters)
+            is RosterAction.OnOpenFilterSheet -> _uiState.update { it.copy(filterDraft = it.athleteFilters) }
+            is RosterAction.OnDismissFilterSheet -> _uiState.update { it.copy(filterDraft = null) }
+            is RosterAction.OnFilterDraftChanged -> _uiState.update {
+                if (it.filterDraft == null) it else it.copy(filterDraft = action.draft)
             }
-            is RosterAction.OnAgeRangeFilterSelected -> _uiState.update { it.copy(selectedAgeRange = action.range) }
+            is RosterAction.OnApplyFilterDraft -> _uiState.update {
+                it.copy(athleteFilters = it.filterDraft ?: it.athleteFilters, filterDraft = null)
+            }
+            is RosterAction.OnClearFilters -> _uiState.update {
+                it.copy(athleteFilters = it.athleteFilters.withoutFilters())
+            }
+            is RosterAction.OnRemoveSexFilter -> updateFilters { it.copy(sexes = it.sexes - action.sex) }
+            is RosterAction.OnRemoveAgeBracketFilter ->
+                updateFilters { it.copy(ageBrackets = it.ageBrackets - action.bracket) }
+            is RosterAction.OnRemoveGroupFilter -> updateFilters { it.copy(groupIds = it.groupIds - action.groupId) }
             is RosterAction.OnToggleAthleteSelection -> toggleAthleteSelection(action.id)
             is RosterAction.OnToggleGroupExpansion -> toggleGroupExpansion(action.id)
             is RosterAction.OnDeleteAthlete ->
@@ -332,6 +349,10 @@ class RosterViewModel @Inject constructor(
             is RosterAction.OnNavigateToAthleteReport -> Unit
             is RosterAction.OnNavigateBack -> Unit
         }
+    }
+
+    private fun updateFilters(change: (AthleteFilters) -> AthleteFilters) {
+        _uiState.update { it.copy(athleteFilters = change(it.athleteFilters)) }
     }
 
     private fun showReadOnly() {

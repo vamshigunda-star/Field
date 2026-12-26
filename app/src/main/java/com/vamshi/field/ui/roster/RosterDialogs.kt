@@ -41,6 +41,18 @@ fun RosterDialogs(
         }
     }
 
+    uiState.filterDraft?.let { draft ->
+        AthleteFiltersSheet(
+            draft = draft,
+            matchCount = uiState.draftMatchCount,
+            groups = uiState.groups,
+            showUnspecifiedSex = uiState.hasUnspecifiedSex,
+            onDraftChange = { onAction(RosterAction.OnFilterDraftChanged(it)) },
+            onApply = { onAction(RosterAction.OnApplyFilterDraft) },
+            onDismiss = { onAction(RosterAction.OnDismissFilterSheet) }
+        )
+    }
+
     if (uiState.showAddToGroupDialog) {
         AddToGroupSelectionSheet(
             groups = uiState.groups,
