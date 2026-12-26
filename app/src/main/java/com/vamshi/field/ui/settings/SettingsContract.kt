@@ -17,6 +17,7 @@ sealed interface SettingsAction {
     object OpenHowToUse : SettingsAction
     /** Nav-only: replays the interactive app tour. Handled by the screen, ignored by the ViewModel. */
     object StartTour : SettingsAction
+    data class SetShowSampleData(val show: Boolean) : SettingsAction
 }
 
 data class SettingsUiState(
@@ -28,5 +29,6 @@ data class SettingsUiState(
     val showRestoreConfirmation: Boolean = false,
     val isLoadingBackups: Boolean = false,
     val availableBackups: List<DriveBackupSummary> = emptyList(),
-    val selectedBackupId: String? = null
+    val selectedBackupId: String? = null,
+    val showSampleData: Boolean = true
 )

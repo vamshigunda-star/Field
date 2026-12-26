@@ -3,6 +3,8 @@ package com.vamshi.field.ui.session
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vamshi.field.domain.model.demo.DemoDataIds
+import com.vamshi.field.domain.model.demo.SampleDataLockedException
 import com.vamshi.field.domain.model.reports.SessionReportData
 import com.vamshi.field.domain.repository.PeopleRepository
 import com.vamshi.field.domain.repository.StandardsRepository
@@ -29,7 +31,9 @@ data class SessionReportUiState(
     val errorMessage: String? = null,
     val showDeleteDialog: Boolean = false,
     val isDeleted: Boolean = false,
-    val isInsightSheetOpen: Boolean = false
+    val isInsightSheetOpen: Boolean = false,
+    /** One-shot snackbar text, e.g. the sample-data read-only message. */
+    val userMessage: String? = null
 )
 
 sealed interface SessionReportAction {
@@ -46,6 +50,7 @@ sealed interface SessionReportAction {
     data object OnRequestDelete : SessionReportAction
     data object OnConfirmDelete : SessionReportAction
     data object OnDismissDelete : SessionReportAction
+    data object OnDismissUserMessage : SessionReportAction
 }
 
 @HiltViewModel
@@ -94,7 +99,16 @@ class SessionReportViewModel @Inject constructor(
                 load(action.sessionId)
             }
             SessionReportAction.OnExportCsv -> exportResults()
-            SessionReportAction.OnRequestDelete -> _uiState.update { it.copy(showDeleteDialog = true) }
+            SessionReportAction.OnRequestDelete -> {
+                // The ten preloaded benchmark events stay; practice events a coach made can go.
+                val eventId = _uiState.value.data?.event?.id
+                if (eventId != null && DemoDataIds.isPreloadedEvent(eventId)) {
+                    _uiState.update { it.copy(userMessage = DemoDataIds.READ_ONLY_MESSAGE) }
+                } else {
+                    _uiState.update { it.copy(showDeleteDialog = true) }
+                }
+            }
+            SessionReportAction.OnDismissUserMessage -> _uiState.update { it.copy(userMessage = null) }
             SessionReportAction.OnDismissDelete -> _uiState.update { it.copy(showDeleteDialog = false) }
             SessionReportAction.OnConfirmDelete -> deleteEvent()
             is SessionReportAction.OnNavigateToAthlete,
@@ -109,6 +123,8 @@ class SessionReportViewModel @Inject constructor(
             try {
                 testingRepository.deleteEventById(eventId)
                 _uiState.update { it.copy(showDeleteDialog = false, isDeleted = true) }
+            } catch (e: SampleDataLockedException) {
+                _uiState.update { it.copy(showDeleteDialog = false, userMessage = e.message) }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(showDeleteDialog = false, errorMessage = "Failed to delete: ${e.message}")

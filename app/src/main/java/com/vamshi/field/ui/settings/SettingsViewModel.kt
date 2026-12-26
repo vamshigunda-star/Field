@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vamshi.field.domain.model.auth.AuthResult
 import com.vamshi.field.domain.repository.BackupRepository
+import com.vamshi.field.domain.repository.SampleDataPreferences
 import com.vamshi.field.domain.usecase.auth.CompleteRestoreUseCase
 import com.vamshi.field.domain.usecase.backup.BackupDataUseCase
 import com.vamshi.field.domain.usecase.backup.ListAvailableBackupsUseCase
@@ -28,7 +29,8 @@ class SettingsViewModel @Inject constructor(
     private val restoreDataUseCase: RestoreDataUseCase,
     private val completeRestoreUseCase: CompleteRestoreUseCase,
     private val backupRepository: BackupRepository,
-    private val driveBackupHelper: DriveBackupHelper
+    private val driveBackupHelper: DriveBackupHelper,
+    private val sampleDataPreferences: SampleDataPreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -51,6 +53,12 @@ class SettingsViewModel @Inject constructor(
                 _uiState.update { it.copy(isSyncing = syncing) }
             }
         }
+
+        viewModelScope.launch {
+            sampleDataPreferences.showSampleData.collect { show ->
+                _uiState.update { it.copy(showSampleData = show) }
+            }
+        }
     }
 
     fun onAction(action: SettingsAction) {
@@ -67,6 +75,9 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.NavigateBack -> Unit
             is SettingsAction.OpenHowToUse -> Unit
             is SettingsAction.StartTour -> Unit
+            is SettingsAction.SetShowSampleData -> viewModelScope.launch {
+                sampleDataPreferences.setShowSampleData(action.show)
+            }
         }
     }
 

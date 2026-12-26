@@ -39,6 +39,9 @@ import com.vamshi.field.domain.model.people.BiologicalSex
 import com.vamshi.field.domain.model.people.Group
 import com.vamshi.field.domain.model.people.Individual
 import com.vamshi.field.ui.components.AppFilterChip
+import com.vamshi.field.ui.components.SampleBadge
+import com.vamshi.field.ui.components.SampleDataBanner
+import com.vamshi.field.domain.model.demo.DemoDataIds
 import com.vamshi.field.ui.theme.ElectricBlue
 import java.util.*
 
@@ -137,6 +140,14 @@ fun AthleteTabContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {
+            if (uiState.showSampleDataBanner) {
+                item(key = "sample_data_banner") {
+                    SampleDataBanner(
+                        onHideClick = { onAction(RosterAction.OnHideSampleData) },
+                        onDismissClick = { onAction(RosterAction.OnDismissSampleBanner) }
+                    )
+                }
+            }
             items(uiState.filteredAthletes, key = { it.id }) { athlete ->
                 val isSelected = uiState.selectedAthleteIds.contains(athlete.id)
                 val groups = uiState.athleteGroups[athlete.id] ?: emptyList()
@@ -145,6 +156,7 @@ fun AthleteTabContent(
                     athlete = athlete,
                     groups = groups,
                     isSelected = isSelected,
+                    isSample = DemoDataIds.isSampleAthlete(athlete.id),
                     onToggleSelection = { onAction(RosterAction.OnToggleAthleteSelection(athlete.id)) },
                     onDelete = { onAction(RosterAction.OnDeleteAthlete(athlete.id)) },
                     onEdit = { onAction(RosterAction.OnEditAthlete(athlete.id)) },
@@ -174,8 +186,10 @@ fun SwipeableAthleteCard(
     onToggleSelection: () -> Unit,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    isSample: Boolean = false
 ) {
+    // A sample athlete still answers the swipe: onDelete shows the read-only message.
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = {
             if (it == SwipeToDismissBoxValue.EndToStart) {
@@ -217,7 +231,8 @@ fun SwipeableAthleteCard(
             isSelected = isSelected,
             onToggleSelection = onToggleSelection,
             onEdit = onEdit,
-            onClick = onClick
+            onClick = onClick,
+            isSample = isSample
         )
     }
 }
@@ -229,7 +244,8 @@ fun ModernAthleteCard(
     isSelected: Boolean,
     onToggleSelection: () -> Unit,
     onEdit: () -> Unit,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    isSample: Boolean = false
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val initials = "${athlete.firstName.first()}${athlete.lastName.first()}".uppercase()
@@ -300,14 +316,19 @@ fun ModernAthleteCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        athlete.fullName, 
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp), 
+                        athlete.fullName,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     if (isRestricted) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(Icons.Default.Warning, contentDescription = "Medical Alert", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                    }
+                    if (isSample) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        SampleBadge()
                     }
                 }
                 Text(
@@ -388,6 +409,14 @@ fun GroupsTabContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {
+            if (uiState.showSampleDataBanner) {
+                item(key = "sample_data_banner") {
+                    SampleDataBanner(
+                        onHideClick = { onAction(RosterAction.OnHideSampleData) },
+                        onDismissClick = { onAction(RosterAction.OnDismissSampleBanner) }
+                    )
+                }
+            }
             items(uiState.filteredGroups, key = { it.id }) { group ->
                 val isExpanded = uiState.expandedGroupIds.contains(group.id)
                 val members = uiState.groupMembers[group.id] ?: emptyList()
@@ -396,6 +425,7 @@ fun GroupsTabContent(
                     group = group,
                     members = members,
                     isExpanded = isExpanded,
+                    isSample = DemoDataIds.isSampleGroup(group.id),
                     onToggleExpansion = { onAction(RosterAction.OnToggleGroupExpansion(group.id)) },
                     onRemoveMember = { athleteId -> onAction(RosterAction.OnRemoveAthleteFromGroup(group.id, athleteId)) },
                     onAddMember = { onAction(RosterAction.OnShowManageMembersDialog(group.id)) },
@@ -417,7 +447,8 @@ fun ModernGroupCard(
     onRemoveMember: (String) -> Unit,
     onAddMember: () -> Unit,
     onDeleteGroup: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSample: Boolean = false
 ) {
     val rotation by animateFloatAsState(if (isExpanded) 90f else 0f)
     val isDark = isSystemInDarkTheme()
@@ -459,16 +490,26 @@ fun ModernGroupCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        group.name, 
-                        fontWeight = FontWeight.Bold, 
+                        group.name,
+                        fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp),
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Text(
-                        countOf(members.size, "athlete"),
-                        style = MaterialTheme.typography.bodySmall, 
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    // The badge sits on the count line: the title row shares its width with
+                    // the avatar stack and two icon buttons, and a badge there split the name.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            countOf(members.size, "athlete"),
+                            modifier = Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (isSample) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            SampleBadge()
+                        }
+                    }
                 }
 
                 if (!isExpanded) {
@@ -524,11 +565,20 @@ fun ModernGroupCard(
                 Column {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                     members.forEach { member ->
-                        MemberRow(member, onRemove = { onRemoveMember(member.id) })
+                        val locked = DemoDataIds.isLockedMembershipRemoval(group.id, member.id)
+                        MemberRow(member, onRemove = if (locked) null else { { onRemoveMember(member.id) } })
                     }
-                    
-                    // Add Athlete button at the bottom of the list
-                    FieldTextButton(
+
+                    if (isSample) {
+                        // A sample squad's membership is fixed; say so instead of offering a button that fails.
+                        Text(
+                            "Sample group · members can't be changed",
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else FieldTextButton(
                         onClick = onAddMember,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -546,7 +596,7 @@ fun ModernGroupCard(
 }
 
 @Composable
-fun MemberRow(member: Individual, onRemove: () -> Unit) {
+fun MemberRow(member: Individual, onRemove: (() -> Unit)?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -566,8 +616,10 @@ fun MemberRow(member: Individual, onRemove: () -> Unit) {
             Text(member.fullName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Text("Age ${member.currentAge}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        IconButton(onClick = onRemove, modifier = Modifier.size(24.dp)) {
-            Icon(Icons.Default.Close, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        if (onRemove != null) {
+            IconButton(onClick = onRemove, modifier = Modifier.size(24.dp)) {
+                Icon(Icons.Default.Close, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            }
         }
     }
 }
@@ -677,15 +729,28 @@ fun AddToGroupSelectionSheet(
             Text("Select Group", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(16.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(groups) { group ->
+                items(groups, key = { it.id }) { group ->
+                    // Real athletes can't join a sample squad: listed, marked, not selectable.
+                    val locked = DemoDataIds.isSampleGroup(group.id)
                     Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { onGroupSelected(group.id) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (locked) Modifier else Modifier.clickable { onGroupSelected(group.id) }),
                         shape = RoundedCornerShape(12.dp),
                         color = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.40f else 0.65f))
                     ) {
                         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(group.name, fontWeight = FontWeight.Bold)
+                            Text(
+                                group.name,
+                                modifier = Modifier.weight(1f, fill = false),
+                                fontWeight = FontWeight.Bold,
+                                color = if (locked) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
+                            )
+                            if (locked) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                SampleBadge()
+                            }
                         }
                     }
                 }
@@ -850,9 +915,11 @@ fun ManageGroupMembersSheet(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(filteredAthletes) { athlete ->
+                items(filteredAthletes, key = { it.id }) { athlete ->
                     val isInGroup = athlete.id in currentAthleteIds
-                    
+                    // Sample athletes can't join a real group (removing one is still allowed).
+                    val addLocked = !isInGroup && DemoDataIds.isSampleAthlete(athlete.id)
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -876,20 +943,31 @@ fun ManageGroupMembersSheet(
                         }
                         
                         Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(athlete.fullName, fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(athlete.fullName, modifier = Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold)
+                                if (DemoDataIds.isSampleAthlete(athlete.id)) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    SampleBadge()
+                                }
+                            }
                             Text(athlete.sex.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
 
                         IconButton(
-                            onClick = { 
-                                if (isInGroup) onRemoveAthlete(athlete.id) 
-                                else onAddAthlete(athlete.id) 
+                            enabled = !addLocked,
+                            onClick = {
+                                if (isInGroup) onRemoveAthlete(athlete.id)
+                                else onAddAthlete(athlete.id)
                             }
                         ) {
                             Icon(
                                 if (isInGroup) Icons.Default.RemoveCircleOutline else Icons.Default.AddCircleOutline,
                                 contentDescription = null,
-                                tint = if (isInGroup) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                tint = when {
+                                    isInGroup -> MaterialTheme.colorScheme.error
+                                    addLocked -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
                             )
                         }
                     }

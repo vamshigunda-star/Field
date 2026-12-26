@@ -2,10 +2,13 @@ package com.vamshi.field.ui.roster
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vamshi.field.domain.model.demo.DemoDataIds
+import com.vamshi.field.domain.model.demo.SampleDataLockedException
 import com.vamshi.field.domain.model.people.BiologicalSex
 import com.vamshi.field.domain.model.people.Group
 import com.vamshi.field.domain.model.people.Individual
 import com.vamshi.field.domain.repository.PeopleRepository
+import com.vamshi.field.domain.repository.SampleDataPreferences
 import com.vamshi.field.domain.usecase.people.CountAthleteResultsUseCase
 import com.vamshi.field.domain.usecase.people.CreateGroupUseCase
 import com.vamshi.field.domain.usecase.people.DeleteGroupUseCase
@@ -69,8 +72,14 @@ data class RosterUiState(
     val showDeleteGroupConfirmation: Group? = null,
     val userMessage: String? = null,
     val isLoading: Boolean = true,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** The coach's Show sample data setting (not the tour's temporary override). */
+    val showSampleData: Boolean = true,
+    val sampleBannerDismissed: Boolean = false
 ) {
+    val showSampleDataBanner: Boolean = showSampleData && !sampleBannerDismissed &&
+        (allAthletes.any { DemoDataIds.isSampleAthlete(it.id) } || groups.any { DemoDataIds.isSampleGroup(it.id) })
+
     val filteredAthletes: List<Individual> = allAthletes
         .filter {
             athleteSearchQuery.isBlank() ||
@@ -144,6 +153,9 @@ sealed interface RosterAction {
     data object OnUploadCsv : RosterAction
     /** A message from another screen, e.g. the CSV import's "Imported 12 athletes". */
     data class OnShowUserMessage(val message: String) : RosterAction
+    /** The banner's Hide: turns Show sample data off. */
+    data object OnHideSampleData : RosterAction
+    data object OnDismissSampleBanner : RosterAction
 }
 
 @HiltViewModel
@@ -154,7 +166,8 @@ class RosterViewModel @Inject constructor(
     private val createGroup: CreateGroupUseCase,
     private val deleteGroupUseCase: DeleteGroupUseCase,
     private val manageRoster: ManageRosterUseCase,
-    private val countAthleteResults: CountAthleteResultsUseCase
+    private val countAthleteResults: CountAthleteResultsUseCase,
+    private val sampleDataPreferences: SampleDataPreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RosterUiState())
@@ -169,15 +182,27 @@ class RosterViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            sampleDataPreferences.showSampleData.collect { show ->
+                _uiState.update { it.copy(showSampleData = show) }
+            }
+        }
+        viewModelScope.launch {
+            sampleDataPreferences.sampleDataBannerDismissed.collect { dismissed ->
+                _uiState.update { it.copy(sampleBannerDismissed = dismissed) }
+            }
+        }
+        viewModelScope.launch {
             peopleRepository.getAllGroups()
                 .catch { e -> _uiState.update { it.copy(errorMessage = e.message, isLoading = false) } }
                 .collect { groups ->
                     val ids = groups.mapTo(mutableSetOf()) { it.id }
                     _uiState.update { current ->
-                        val selected = current.selectedGroup ?: groups.firstOrNull()
+                        // A group hidden with the sample data mustn't stay selected or expanded.
+                        val selected = current.selectedGroup?.takeIf { it.id in ids } ?: groups.firstOrNull()
                         current.copy(
                             groups = groups,
                             selectedGroup = selected,
+                            expandedGroupIds = current.expandedGroupIds.filterTo(mutableSetOf()) { it in ids },
                             groupMembers = current.groupMembers.filterKeys { it in ids },
                             isLoading = false
                         )
@@ -193,7 +218,8 @@ class RosterViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             allAthletes = athletes,
-                            athleteGroups = it.athleteGroups.filterKeys { id -> id in ids }
+                            athleteGroups = it.athleteGroups.filterKeys { id -> id in ids },
+                            selectedAthleteIds = it.selectedAthleteIds.filterTo(mutableSetOf()) { id -> id in ids }
                         )
                     }
                     syncJobs(athleteGroupJobs, ids, ::loadAthleteGroups)
@@ -250,7 +276,8 @@ class RosterViewModel @Inject constructor(
             is RosterAction.OnAgeRangeFilterSelected -> _uiState.update { it.copy(selectedAgeRange = action.range) }
             is RosterAction.OnToggleAthleteSelection -> toggleAthleteSelection(action.id)
             is RosterAction.OnToggleGroupExpansion -> toggleGroupExpansion(action.id)
-            is RosterAction.OnDeleteAthlete -> requestDeleteAthlete(action.id)
+            is RosterAction.OnDeleteAthlete ->
+                if (DemoDataIds.isSampleAthlete(action.id)) showReadOnly() else requestDeleteAthlete(action.id)
             is RosterAction.OnConfirmDeleteAthlete -> deleteAthlete(action.id)
             is RosterAction.OnDismissDeleteConfirmation -> _uiState.update {
                 it.copy(showDeleteAthleteConfirmation = null, deleteAthleteResultCount = null)
@@ -259,35 +286,61 @@ class RosterViewModel @Inject constructor(
             is RosterAction.OnShowAddGroupDialog -> _uiState.update { it.copy(showAddGroupDialog = true) }
             is RosterAction.OnDismissAddGroupDialog -> _uiState.update { it.copy(showAddGroupDialog = false) }
             is RosterAction.OnCreateGroup -> addGroup(action.name, action.location, action.cycle)
-            is RosterAction.OnDeleteGroup -> _uiState.update { it.copy(showDeleteGroupConfirmation = action.group) }
+            is RosterAction.OnDeleteGroup ->
+                if (DemoDataIds.isSampleGroup(action.group.id)) showReadOnly()
+                else _uiState.update { it.copy(showDeleteGroupConfirmation = action.group) }
             is RosterAction.OnConfirmDeleteGroup -> deleteGroup(action.group)
             is RosterAction.OnDismissDeleteGroupConfirmation -> _uiState.update { it.copy(showDeleteGroupConfirmation = null) }
             is RosterAction.OnShowRegisterAthleteDialog -> _uiState.update { it.copy(showRegisterAthleteDialog = true) }
             is RosterAction.OnDismissRegisterAthleteDialog -> _uiState.update { it.copy(showRegisterAthleteDialog = false) }
             is RosterAction.OnRegisterAthlete -> registerNewAthlete(action)
-            is RosterAction.OnEditAthlete -> requestEditAthlete(action.id)
+            is RosterAction.OnEditAthlete ->
+                if (DemoDataIds.isSampleAthlete(action.id)) showReadOnly() else requestEditAthlete(action.id)
             is RosterAction.OnDismissEditAthlete -> _uiState.update {
                 it.copy(editingAthlete = null, editAthleteResultCount = null, editRegradePending = false)
             }
             is RosterAction.OnSaveAthleteEdits -> saveAthleteEdits(action)
-            is RosterAction.OnShowAddToGroupDialog -> _uiState.update { it.copy(showAddToGroupDialog = true) }
+            is RosterAction.OnShowAddToGroupDialog ->
+                // Sample athletes can't join any group, so a selection with one in it goes nowhere.
+                if (_uiState.value.selectedAthleteIds.any(DemoDataIds::isSampleAthlete)) showReadOnly()
+                else _uiState.update { it.copy(showAddToGroupDialog = true) }
             is RosterAction.OnDismissAddToGroupDialog -> _uiState.update { it.copy(showAddToGroupDialog = false) }
-            is RosterAction.OnShowManageMembersDialog -> _uiState.update { it.copy(showManageMembersDialog = action.groupId) }
+            is RosterAction.OnShowManageMembersDialog ->
+                if (DemoDataIds.isSampleGroup(action.groupId)) showReadOnly()
+                else _uiState.update { it.copy(showManageMembersDialog = action.groupId) }
             is RosterAction.OnDismissManageMembersDialog -> _uiState.update { it.copy(showManageMembersDialog = null) }
             is RosterAction.OnAddAthleteToGroup -> addAthleteToGroup(action.groupId, action.individualId)
             is RosterAction.OnAddSelectedToGroup -> addSelectedToGroup(action.groupId)
-            is RosterAction.OnRemoveAthleteFromGroup -> _uiState.update { it.copy(showRemoveMemberConfirmation = action.groupId to action.individualId) }
+            is RosterAction.OnRemoveAthleteFromGroup ->
+                if (DemoDataIds.isLockedMembershipRemoval(action.groupId, action.individualId)) showReadOnly()
+                else _uiState.update { it.copy(showRemoveMemberConfirmation = action.groupId to action.individualId) }
             is RosterAction.OnConfirmRemoveMember -> removeAthleteFromGroup(action.groupId, action.individualId)
             is RosterAction.OnDismissRemoveMemberConfirmation -> _uiState.update { it.copy(showRemoveMemberConfirmation = null) }
             
             is RosterAction.OnDismissError -> _uiState.update { it.copy(errorMessage = null) }
             is RosterAction.OnDismissUserMessage -> _uiState.update { it.copy(userMessage = null) }
             is RosterAction.OnShowUserMessage -> _uiState.update { it.copy(userMessage = action.message) }
+            is RosterAction.OnHideSampleData -> viewModelScope.launch { sampleDataPreferences.setShowSampleData(false) }
+            is RosterAction.OnDismissSampleBanner ->
+                viewModelScope.launch { sampleDataPreferences.setSampleDataBannerDismissed(true) }
             is RosterAction.OnUploadCsv -> Unit
             // Navigation actions handled by the screen composable
             is RosterAction.OnNavigateToAthleteReport -> Unit
             is RosterAction.OnNavigateBack -> Unit
         }
+    }
+
+    private fun showReadOnly() {
+        _uiState.update { it.copy(userMessage = DemoDataIds.READ_ONLY_MESSAGE) }
+    }
+
+    /** Runs a roster write, turning a sample-data refusal into the read-only message. */
+    private suspend fun guarded(block: suspend () -> Unit): Boolean = try {
+        block()
+        true
+    } catch (e: SampleDataLockedException) {
+        _uiState.update { it.copy(userMessage = e.message) }
+        false
     }
 
     private fun toggleAthleteSelection(id: String) {
@@ -383,23 +436,27 @@ class RosterViewModel @Inject constructor(
 
     private fun addAthleteToGroup(groupId: String, individualId: String) {
         viewModelScope.launch {
-            manageRoster.addStudentToGroup(groupId, individualId)
+            guarded { manageRoster.addStudentToGroup(groupId, individualId) }
         }
     }
 
     private fun addSelectedToGroup(groupId: String) {
         val selectedIds = _uiState.value.selectedAthleteIds
         viewModelScope.launch {
-            selectedIds.forEach { athleteId ->
-                manageRoster.addStudentToGroup(groupId, athleteId)
+            // Checked as a whole before writing, so a refused pick doesn't leave half the selection added.
+            val allowed = selectedIds.none { DemoDataIds.isMixedRosterChange(groupId, it) }
+            if (allowed) {
+                guarded { selectedIds.forEach { athleteId -> manageRoster.addStudentToGroup(groupId, athleteId) } }
+                _uiState.update { it.copy(selectedAthleteIds = emptySet(), showAddToGroupDialog = false) }
+            } else {
+                _uiState.update { it.copy(showAddToGroupDialog = false, userMessage = DemoDataIds.READ_ONLY_MESSAGE) }
             }
-            _uiState.update { it.copy(selectedAthleteIds = emptySet(), showAddToGroupDialog = false) }
         }
     }
 
     private fun removeAthleteFromGroup(groupId: String, individualId: String) {
         viewModelScope.launch {
-            manageRoster.removeStudentFromGroup(groupId, individualId)
+            guarded { manageRoster.removeStudentFromGroup(groupId, individualId) }
             _uiState.update { it.copy(showRemoveMemberConfirmation = null) }
         }
     }
@@ -418,7 +475,7 @@ class RosterViewModel @Inject constructor(
         viewModelScope.launch {
             val athlete = _uiState.value.allAthletes.find { it.id == id }
             if (athlete != null) {
-                peopleRepository.deleteIndividual(athlete)
+                guarded { peopleRepository.deleteIndividual(athlete) }
             }
             _uiState.update { it.copy(showDeleteAthleteConfirmation = null, deleteAthleteResultCount = null) }
         }

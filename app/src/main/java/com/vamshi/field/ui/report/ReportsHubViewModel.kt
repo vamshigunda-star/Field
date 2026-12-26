@@ -19,7 +19,10 @@ import javax.inject.Inject
 import java.util.Collections
 import java.util.LinkedHashMap
 
+import com.vamshi.field.domain.model.demo.DemoDataIds
+import com.vamshi.field.domain.model.demo.SampleDataLockedException
 import com.vamshi.field.domain.repository.PeopleRepository
+import com.vamshi.field.domain.repository.SampleDataPreferences
 import com.vamshi.field.domain.repository.StandardsRepository
 import com.vamshi.field.domain.repository.TestingRepository
 import com.vamshi.field.domain.usecase.testing.AthleteRadarData
@@ -64,8 +67,16 @@ data class ReportsHubUiState(
     val errorMessage: String? = null,
     val isExporting: Boolean = false,
     val showDeleteDialog: Boolean = false,
-    val isEventDeleted: Boolean = false
-)
+    val isEventDeleted: Boolean = false,
+    /** One-shot snackbar text, e.g. the sample-data read-only message. */
+    val userMessage: String? = null,
+    /** The coach's Show sample data setting (not the tour's temporary override). */
+    val showSampleData: Boolean = true,
+    val sampleBannerDismissed: Boolean = false
+) {
+    val showSampleDataBanner: Boolean = showSampleData && !sampleBannerDismissed &&
+        athleteRoster.any { (id, _) -> DemoDataIds.isSampleAthlete(id) }
+}
 
 // ── Actions ───────────────────────────────────────────────────────────────────
 
@@ -98,6 +109,10 @@ sealed interface ReportsHubAction {
     data object RequestDeleteEvent : ReportsHubAction
     data object ConfirmDeleteEvent : ReportsHubAction
     data object DismissDeleteEvent : ReportsHubAction
+    data object DismissUserMessage : ReportsHubAction
+    /** The banner's Hide: turns Show sample data off. */
+    data object HideSampleData : ReportsHubAction
+    data object DismissSampleBanner : ReportsHubAction
 }
 
 // ── ViewModel ─────────────────────────────────────────────────────────────────
@@ -110,6 +125,7 @@ class ReportsHubViewModel @Inject constructor(
     private val standardsRepository: StandardsRepository,
     private val getAthleteRadarData: GetAthleteRadarDataUseCase,
     private val getAthleteRadarTimeline: GetAthleteRadarTimelineUseCase,
+    private val sampleDataPreferences: SampleDataPreferences,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -170,21 +186,79 @@ class ReportsHubViewModel @Inject constructor(
                 .collect { data ->
                     _uiState.update { it.copy(homeData = data, isLoadingHome = false) }
 
-                    // Auto-load first athlete from flags list if nothing selected yet
-                    if (_uiState.value.selectedAthleteId == null) {
-                        val firstId = data.flags.firstOrNull()?.individualId
-                            ?: _uiState.value.athleteRoster.firstOrNull()?.first
-                        if (firstId != null) loadAthlete(firstId)
-                    }
-
-                    // Auto-load first event session if nothing selected yet
-                    if (_uiState.value.selectedEventId == null) {
-                        val firstValid = data.recentSessions.firstOrNull { it.groupId != null }
-                        if (firstValid != null) {
-                            loadEvent(firstValid.event.id, firstValid.groupId!!)
-                        }
-                    }
+                    autoSelect(data)
                 }
+        }
+
+        viewModelScope.launch {
+            sampleDataPreferences.showSampleData.collect { show ->
+                _uiState.update { it.copy(showSampleData = show) }
+            }
+        }
+        viewModelScope.launch {
+            sampleDataPreferences.sampleDataBannerDismissed.collect { dismissed ->
+                _uiState.update { it.copy(sampleBannerDismissed = dismissed) }
+            }
+        }
+        // Hiding sample data while a sample athlete or event is open: drop the selection, then
+        // pick the first real one. Lookups by id aren't filtered, so it wouldn't go on its own.
+        viewModelScope.launch {
+            sampleDataPreferences.effectiveShowSampleData.collect { show ->
+                if (!show) {
+                    clearHiddenSelection()
+                    _uiState.value.homeData?.let(::autoSelect)
+                }
+            }
+        }
+    }
+
+    private fun clearHiddenSelection() {
+        val state = _uiState.value
+        if (state.selectedAthleteId?.let(DemoDataIds::isSampleAthlete) == true) {
+            athleteJob?.cancel()
+            timelinePlayer.update { it.pause() }
+            _uiState.update {
+                it.copy(
+                    selectedAthleteId = null,
+                    athleteData = null,
+                    athleteRadarData = null,
+                    athleteRadarTimeline = RadarTimelineState(),
+                    isLoadingAthlete = false,
+                    selectedAthleteTestId = null
+                )
+            }
+        }
+        val eventId = state.selectedEventId
+        if (eventId != null && (DemoDataIds.isPreloadedEvent(eventId) || DemoDataIds.isSampleGroup(state.selectedEventGroupId))) {
+            eventJob?.cancel()
+            _uiState.update {
+                it.copy(
+                    selectedEventId = null,
+                    selectedEventGroupId = null,
+                    eventData = null,
+                    isLoadingEvent = false,
+                    selectedEventTestId = null,
+                    isSwitcherOpen = false,
+                    isInsightSheetOpen = false
+                )
+            }
+        }
+    }
+
+    private fun autoSelect(data: ReportsHomeData) {
+        // Auto-load first athlete from flags list if nothing selected yet
+        if (_uiState.value.selectedAthleteId == null) {
+            val firstId = data.flags.firstOrNull()?.individualId
+                ?: _uiState.value.athleteRoster.firstOrNull()?.first
+            if (firstId != null) loadAthlete(firstId)
+        }
+
+        // Auto-load first event session if nothing selected yet
+        if (_uiState.value.selectedEventId == null) {
+            val firstValid = data.recentSessions.firstOrNull { it.groupId != null }
+            if (firstValid != null) {
+                loadEvent(firstValid.event.id, firstValid.groupId!!)
+            }
         }
     }
 
@@ -227,7 +301,18 @@ class ReportsHubViewModel @Inject constructor(
             is ReportsHubAction.OnGhostModeChange -> timelinePlayer.update { it.withGhostMode(action.mode) }
             ReportsHubAction.ExportAthleteCsv -> exportAthleteResults()
             ReportsHubAction.ExportEventCsv -> exportEventResults()
-            ReportsHubAction.RequestDeleteEvent -> _uiState.update { it.copy(showDeleteDialog = true) }
+            ReportsHubAction.RequestDeleteEvent -> {
+                val eventId = _uiState.value.eventData?.event?.id
+                if (eventId != null && DemoDataIds.isPreloadedEvent(eventId)) {
+                    _uiState.update { it.copy(userMessage = DemoDataIds.READ_ONLY_MESSAGE) }
+                } else {
+                    _uiState.update { it.copy(showDeleteDialog = true) }
+                }
+            }
+            ReportsHubAction.DismissUserMessage -> _uiState.update { it.copy(userMessage = null) }
+            ReportsHubAction.HideSampleData -> viewModelScope.launch { sampleDataPreferences.setShowSampleData(false) }
+            ReportsHubAction.DismissSampleBanner ->
+                viewModelScope.launch { sampleDataPreferences.setSampleDataBannerDismissed(true) }
             ReportsHubAction.DismissDeleteEvent -> _uiState.update { it.copy(showDeleteDialog = false) }
             ReportsHubAction.ConfirmDeleteEvent -> deleteEvent()
             is ReportsHubAction.OnNavigateToAthleteDashboard,
@@ -432,6 +517,8 @@ class ReportsHubViewModel @Inject constructor(
                         eventData = null 
                     ) 
                 }
+            } catch (e: SampleDataLockedException) {
+                _uiState.update { it.copy(showDeleteDialog = false, userMessage = e.message) }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(showDeleteDialog = false, errorMessage = "Failed to delete: ${e.message}")

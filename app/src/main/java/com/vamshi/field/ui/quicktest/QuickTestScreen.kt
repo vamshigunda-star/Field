@@ -83,6 +83,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.vamshi.field.domain.model.demo.DemoDataIds
+import com.vamshi.field.ui.components.SampleBadge
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -347,7 +349,15 @@ private fun SetupStep(
                         Column {
                             uiState.matchingAthletes.take(4).forEachIndexed { index, athlete ->
                                 ListItem(
-                                    headlineContent = { Text(athlete.fullName, fontWeight = FontWeight.SemiBold) },
+                                    headlineContent = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(athlete.fullName, modifier = Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold)
+                                            if (DemoDataIds.isSampleAthlete(athlete.id)) {
+                                                Spacer(Modifier.width(8.dp))
+                                                SampleBadge()
+                                            }
+                                        }
+                                    },
                                     supportingContent = { Text(athlete.sex.name.lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall) },
                                     leadingContent = {
                                         Box(

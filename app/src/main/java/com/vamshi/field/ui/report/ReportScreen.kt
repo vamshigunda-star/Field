@@ -40,6 +40,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -56,6 +58,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.vamshi.field.domain.model.demo.DemoDataIds
+import com.vamshi.field.ui.components.SampleBadge
+import com.vamshi.field.ui.components.SampleDataBanner
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -133,6 +138,12 @@ fun ReportScreen(
     
     val selectedTab = uiState.selectedTab.ordinal
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(uiState.userMessage) {
+        val message = uiState.userMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.onAction(ReportsHubAction.DismissUserMessage)
+    }
 
     LaunchedEffect(viewModel.exportEvent) {
         viewModel.exportEvent.collect { request ->
@@ -150,6 +161,7 @@ fun ReportScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             AppTopBar(
                 title = {
@@ -293,6 +305,14 @@ private fun ReportsHubContent(
                     onClick = { onTabSelected(index) }
                 )
             }
+        }
+
+        if (uiState.showSampleDataBanner) {
+            SampleDataBanner(
+                onHideClick = { onAction(ReportsHubAction.HideSampleData) },
+                onDismissClick = { onAction(ReportsHubAction.DismissSampleBanner) },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+            )
         }
 
         when (selectedTab) {
@@ -563,7 +583,11 @@ private fun AthletePickerRow(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(selectedName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(selectedName, modifier = Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (selectedId != null && DemoDataIds.isSampleAthlete(selectedId)) {
+                        Spacer(Modifier.width(8.dp))
+                        SampleBadge()
+                    }
                     if (athleteData != null && (athleteData.athlete.medicalAlert != null || athleteData.athlete.isRestricted)) {
                         Spacer(Modifier.width(8.dp))
                         Surface(
@@ -663,7 +687,15 @@ private fun AthletePickerRow(
                     LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                         items(filteredAthletes, key = { it.first }) { (id, name) ->
                             ListItem(
-                                headlineContent = { Text(name, fontWeight = if (id == selectedId) FontWeight.Bold else FontWeight.Normal) },
+                                headlineContent = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(name, modifier = Modifier.weight(1f, fill = false), fontWeight = if (id == selectedId) FontWeight.Bold else FontWeight.Normal)
+                                        if (DemoDataIds.isSampleAthlete(id)) {
+                                            Spacer(Modifier.width(8.dp))
+                                            SampleBadge()
+                                        }
+                                    }
+                                },
                                 modifier = Modifier.clickable {
                                     onSelect(id)
                                     showSheet = false
@@ -723,7 +755,18 @@ private fun EventPickerRow(
             Icon(Icons.Default.Event, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(displayText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        displayText,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (selectedRow != null && selectedRow.isSample()) {
+                        Spacer(Modifier.width(8.dp))
+                        SampleBadge()
+                    }
+                }
                 Text(subtitleText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (onEdit != null) {
@@ -756,7 +799,15 @@ private fun EventPickerRow(
                     items(sessions, key = { it.event.id }) { row ->
                         val isSelected = row.event.id == selectedEventId
                         ListItem(
-                            headlineContent = { Text(row.event.name, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                            headlineContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(row.event.name, modifier = Modifier.weight(1f, fill = false), fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                                    if (row.isSample()) {
+                                        Spacer(Modifier.width(8.dp))
+                                        SampleBadge()
+                                    }
+                                }
+                            },
                             supportingContent = { Text("${row.groupName ?: ""} · ${df.format(Date(row.event.date))}") },
                             modifier = Modifier.clickable {
                                 onSelect(row)
@@ -774,6 +825,10 @@ private fun EventPickerRow(
         }
     }
 }
+
+/** A benchmark event or practice on a sample group. Event Report lists group events only. */
+private fun RecentSessionRow.isSample(): Boolean =
+    DemoDataIds.isPreloadedEvent(event.id) || DemoDataIds.isSampleGroup(groupId)
 
 @Composable
 private fun EmptyState(icon: String, title: String, subtitle: String) {

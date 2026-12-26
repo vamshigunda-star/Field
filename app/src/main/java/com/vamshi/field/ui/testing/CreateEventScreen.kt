@@ -34,6 +34,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.vamshi.field.domain.model.demo.DemoDataIds
+import com.vamshi.field.ui.components.SampleBadge
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -496,6 +498,10 @@ private fun CreateEventBody(
                                             maxLines = 1,
                                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                         )
+                                        if (DemoDataIds.isSampleGroup(group.id)) {
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            SampleBadge()
+                                        }
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Icon(
                                             Icons.Default.Person,

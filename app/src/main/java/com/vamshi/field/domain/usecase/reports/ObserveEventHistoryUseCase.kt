@@ -1,6 +1,7 @@
 package com.vamshi.field.domain.usecase.reports
 
 import com.vamshi.field.domain.repository.PeopleRepository
+import com.vamshi.field.domain.model.demo.DemoDataIds
 import com.vamshi.field.domain.repository.TestingRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -24,7 +25,9 @@ data class EventHistoryItem(
     /** Athletes currently in the group; 0 for events without a group. */
     val groupSize: Int,
     val soloAthleteId: String?,
-    val soloAthleteName: String?
+    val soloAthleteName: String?,
+    /** Practice on the preloaded sample data ([DemoDataIds.isSampleEvent]). */
+    val isSample: Boolean = false
 ) {
     val isGroupEvent: Boolean get() = groupId != null
     /** A group event with athletes still to log. */
@@ -59,7 +62,8 @@ class ObserveEventHistoryUseCase @Inject constructor(
                 athletesLogged = logged.size,
                 groupSize = event.groupId?.let { groupCounts[it] } ?: 0,
                 soloAthleteId = solo,
-                soloAthleteName = solo?.let { names[it] }
+                soloAthleteName = solo?.let { names[it] },
+                isSample = DemoDataIds.isSampleEvent(event.id, event.groupId, logged)
             )
         }
     }

@@ -166,8 +166,15 @@ fun SessionReportContent(
     val data = uiState.data
     // Short weekday: with four top-bar actions, "Wednesday, Oct 7" wraps mid-date on a phone.
     val df = remember { SimpleDateFormat("EEE, MMM d", Locale.getDefault()) }
+    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+    LaunchedEffect(uiState.userMessage) {
+        val message = uiState.userMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        onAction(SessionReportAction.OnDismissUserMessage)
+    }
 
     Scaffold(
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
         topBar = {
             AppTopBar(
                 title = {

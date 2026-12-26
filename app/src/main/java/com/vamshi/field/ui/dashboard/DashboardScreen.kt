@@ -74,6 +74,9 @@ import com.vamshi.field.ui.dashboard.components.HomeHeader
 import com.vamshi.field.ui.dashboard.components.GettingStartedCard
 import com.vamshi.field.ui.theme.*
 import com.vamshi.field.ui.tour.LocalTourController
+import com.vamshi.field.ui.tour.TourDemoIds
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import com.vamshi.field.ui.tour.TourStep
 import com.vamshi.field.ui.tour.TourTargetId
 import com.vamshi.field.ui.tour.TourWelcomeDialog
@@ -108,13 +111,21 @@ fun DashboardScreen(
     val tourActive = tourController?.state?.isActive == true
     val startTour: () -> Unit = {
         viewModel.onAction(DashboardAction.OnStartTour)
-        tourController?.start(uiState.tourDemoTargets)
+        tourController?.requestStart()
     }
 
-    // A replay requested from How to use Field or Settings lands here; start once the sample
-    // data is loaded, since this is the screen that resolves the tour's targets.
+    // Every start, here or a replay from How to use Field or Settings, goes through a request: it
+    // turns sample data back on (MainActivity) if the coach hid it. Wait for the sample squad to
+    // reach the lists before resolving the targets, or the tour would fall back to a real group
+    // and practise on real athletes. The timeout covers an install whose samples were deleted
+    // before they were locked.
     LaunchedEffect(tourController?.isStartRequested, uiState.isLoading) {
-        if (tourController?.isStartRequested == true && !uiState.isLoading) startTour()
+        val controller = tourController ?: return@LaunchedEffect
+        if (!controller.isStartRequested || uiState.isLoading) return@LaunchedEffect
+        withTimeoutOrNull(TOUR_SAMPLE_WAIT_MS) {
+            snapshotFlow { uiState.tourDemoTargets.groupId }.first { it == TourDemoIds.GROUP }
+        }
+        controller.start(uiState.tourDemoTargets)
     }
 
     DashboardContent(
@@ -1229,3 +1240,6 @@ private fun DashboardContentPreview() {
         )
     }
 }
+
+/** How long a tour start waits for the sample squad to reappear in the lists. */
+private const val TOUR_SAMPLE_WAIT_MS = 2_000L

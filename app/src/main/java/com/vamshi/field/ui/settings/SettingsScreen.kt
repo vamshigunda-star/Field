@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -190,6 +191,17 @@ fun SettingsContent(
             ) {
                 SettingsSectionLabel("Data Backup & Restore", icon = Icons.Outlined.Cloud)
                 BackupCard(uiState = uiState, onConnectClick = onConnectClick, onAction = onAction)
+
+                SettingsSectionLabel("Sample Data", modifier = Modifier.padding(top = 12.dp))
+                SettingsCard {
+                    SettingsSwitchRow(
+                        icon = Icons.Outlined.Science,
+                        title = "Show sample data",
+                        subtitle = "Display preloaded demo athletes, groups, and benchmark events for practice and the app tour.",
+                        checked = uiState.showSampleData,
+                        onCheckedChange = { onAction(SettingsAction.SetShowSampleData(it)) },
+                    )
+                }
 
                 SettingsSectionLabel("Help", modifier = Modifier.padding(top = 12.dp))
                 SettingsCard {

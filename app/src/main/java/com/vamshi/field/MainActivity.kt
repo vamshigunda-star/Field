@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
 import com.vamshi.field.domain.repository.TourPreferencesRepository
+import com.vamshi.field.domain.repository.SampleDataPreferences
 import com.vamshi.field.domain.usecase.tour.DeleteTourPracticeEventUseCase
 import com.vamshi.field.ui.navigation.ALearningNavGraph
 import com.vamshi.field.ui.navigation.AdaptiveNavigationWrapper
@@ -36,6 +37,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var deleteTourPracticeEvent: DeleteTourPracticeEventUseCase
+
+    @Inject
+    lateinit var sampleDataPreferences: SampleDataPreferences
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -70,6 +74,12 @@ class MainActivity : ComponentActivity() {
                     // keeps its event until it ends.
                     LaunchedEffect(Unit) {
                         if (!tourController.state.isActive) deleteTourPracticeEvent()
+                    }
+                    // The tour runs on the sample squads, so it shows them even when the coach has
+                    // hidden sample data, from the moment it's asked for until it ends.
+                    val tourNeedsSamples = tourController.state.isActive || tourController.isStartRequested
+                    LaunchedEffect(tourNeedsSamples) {
+                        sampleDataPreferences.setTourOverrideActive(tourNeedsSamples)
                     }
                     CompositionLocalProvider(LocalTourController provides tourController) {
                         AdaptiveNavigationWrapper(
