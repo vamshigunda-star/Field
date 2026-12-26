@@ -48,6 +48,15 @@ class FakePeopleRepository : PeopleRepository {
         individuals.value = individuals.value.filterNot { it.id == individual.id } + individual
     }
 
+    /** Mirrors the DAO's single transaction: a clashing id rejects the whole batch. */
+    override suspend fun insertIndividuals(individuals: List<Individual>) {
+        val ids = individuals.map { it.id }
+        require(ids.toSet().size == ids.size && ids.none { id -> this.individuals.value.any { it.id == id } }) {
+            "Duplicate athlete id"
+        }
+        this.individuals.value = this.individuals.value + individuals
+    }
+
     override suspend fun updateIndividual(individual: Individual) {
         require(individuals.value.any { it.id == individual.id }) { "Athlete not found" }
         individuals.value = individuals.value.map { if (it.id == individual.id) individual else it }

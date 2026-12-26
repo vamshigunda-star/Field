@@ -15,6 +15,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import com.vamshi.field.ui.components.FieldOutlinedButton
+import com.vamshi.field.ui.util.countOf
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -57,9 +64,20 @@ fun RosterScreen(
     onNavigateToAthleteReport: (String) -> Unit, // no longer invoked for athlete clicks
     onNavigateToTest: (String, String, String?) -> Unit,
     onStartQuickTest: (athleteId: String, testIds: List<String>) -> Unit,
+    onNavigateToImportCsv: () -> Unit,
+    importedAthleteCount: Int? = null,
+    onImportedAthleteCountConsumed: () -> Unit = {},
     viewModel: RosterViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    // The CSV import pops back here with its count; report it in the roster's own snackbar.
+    LaunchedEffect(importedAthleteCount) {
+        importedAthleteCount?.let { count ->
+            viewModel.onAction(RosterAction.OnShowUserMessage("Imported ${countOf(count, "athlete")}"))
+            onImportedAthleteCountConsumed()
+        }
+    }
     // adaptive 1.3 auto-focuses the destination pane on every navigation. Back from the athlete
     // detail that lands on the list's first focusable, the search field, and pops the keyboard
     // over the bottom nav. Same directive as the default, minus the auto-focus.
@@ -100,6 +118,7 @@ fun RosterScreen(
                             }
                             is RosterAction.OnNavigateToAthleteReport ->
                                 scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, action.individualId as Any) }
+                            is RosterAction.OnUploadCsv -> onNavigateToImportCsv()
                             else -> viewModel.onAction(action)
                         }
                     }
@@ -178,6 +197,17 @@ fun RosterContent(
                         IconButton(onClick = { onAction(RosterAction.OnNavigateBack) }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
+                    }
+                },
+                actions = {
+                    FieldOutlinedButton(
+                        onClick = { onAction(RosterAction.OnUploadCsv) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(end = 8.dp)
+                    ) {
+                        Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Upload a CSV")
                     }
                 }
             )

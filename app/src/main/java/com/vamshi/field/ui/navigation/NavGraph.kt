@@ -44,6 +44,7 @@ import com.vamshi.field.ui.leaderboard.LeaderboardScreen
 import com.vamshi.field.ui.quicktest.QuickTestScreen
 import com.vamshi.field.ui.recommendations.RecommendationsScreen
 import com.vamshi.field.ui.report.ReportScreen
+import com.vamshi.field.ui.roster.ImportAthletesScreen
 import com.vamshi.field.ui.roster.RosterScreen
 import com.vamshi.field.ui.session.SessionReportScreen
 import com.vamshi.field.ui.settings.SettingsScreen
@@ -55,6 +56,7 @@ import com.vamshi.field.ui.testlibrary.TestLibraryScreen
 private const val OPEN_EVENT_ID = "open_event_id"
 private const val OPEN_EVENT_GROUP_ID = "open_event_group_id"
 private const val OPEN_ATHLETE_ID = "open_athlete_id"
+private const val IMPORTED_ATHLETE_COUNT = "imported_athlete_count"
 
 private val MainTabRoutes = setOf(
     Screen.Dashboard.route,
@@ -200,6 +202,8 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
         }
 
         composable(Screen.Roster.route) { entry ->
+            val importedAthleteCount by entry.savedStateHandle
+                .getStateFlow<Int?>(IMPORTED_ATHLETE_COUNT, null).collectAsState()
 
             RosterScreen(
                 showNavigationIcon = navController.rememberShowBack(entry),
@@ -212,6 +216,21 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
                 },
                 onStartQuickTest = { aId, testIds ->
                     navController.navigate(Screen.QuickTest.createRoute(aId, testIds))
+                },
+                onNavigateToImportCsv = {
+                    navController.navigate(Screen.ImportAthletes.route) { launchSingleTop = true }
+                },
+                importedAthleteCount = importedAthleteCount,
+                onImportedAthleteCountConsumed = { entry.savedStateHandle.remove<Int>(IMPORTED_ATHLETE_COUNT) }
+            )
+        }
+
+        composable(Screen.ImportAthletes.route) {
+            ImportAthletesScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onImported = { count ->
+                    navController.previousBackStackEntry?.savedStateHandle?.set(IMPORTED_ATHLETE_COUNT, count)
+                    navController.popBackStack()
                 }
             )
         }

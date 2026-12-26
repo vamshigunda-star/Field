@@ -94,6 +94,8 @@ sealed class Screen(val route: String) {
     data object EventHistory : Screen("event_history")
     /** Static "How to use Field" help page. Opened from Home and Settings; never forced. */
     data object HowToUse : Screen("how_to_use")
+    /** Upload a CSV: bulk-add athletes. Opened from the Roster header. */
+    data object ImportAthletes : Screen("roster/import_csv")
 }
 
 sealed class BottomNavItem(

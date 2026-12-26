@@ -17,6 +17,14 @@ interface PeopleDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertIndividual(individual: IndividualEntity)
 
+    /**
+     * Bulk CSV import. A list @Insert runs in one transaction, so if any row conflicts the whole
+     * batch rolls back: a half-imported roster is never left behind. ABORT for the same reason
+     * as [insertIndividual].
+     */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertIndividuals(individuals: List<IndividualEntity>)
+
     /** In-place UPDATE: no delete, so no cascade. Returns rows changed (0 = no such athlete). */
     @Update
     suspend fun updateIndividual(individual: IndividualEntity): Int

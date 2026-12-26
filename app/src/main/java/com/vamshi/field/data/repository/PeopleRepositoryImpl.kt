@@ -36,6 +36,11 @@ class PeopleRepositoryImpl @Inject constructor(
         dao.insertIndividual(individual.toEntity())
     }
 
+    override suspend fun insertIndividuals(individuals: List<Individual>) {
+        if (individuals.isEmpty()) return
+        dao.insertIndividuals(individuals.map { it.toEntity() })
+    }
+
     override suspend fun updateIndividual(individual: Individual) {
         val existing = dao.getIndividualById(individual.id)
             ?: throw IllegalArgumentException("Athlete not found")

@@ -18,6 +18,9 @@ interface PeopleRepository {
 
     suspend fun insertIndividual(individual: Individual)
 
+    /** Inserts all of [individuals] in one transaction: either every athlete is saved or none is. */
+    suspend fun insertIndividuals(individuals: List<Individual>)
+
     /**
      * Updates an existing athlete in place. Never deletes the row, so their results and group
      * memberships stay. Throws [IllegalArgumentException] if no athlete has this id.

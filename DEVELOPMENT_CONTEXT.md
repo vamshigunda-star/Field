@@ -73,6 +73,7 @@ Routes are in `ui/navigation/Screen.kt`, wired in `ui/navigation/NavGraph.kt`. B
 | RestoreBackup | `restore_backup` | Pre-onboarding Drive restore for a reinstalling coach. |
 | Dashboard | `dashboard` | Home: stats, getting-started card, start group event / individual test. |
 | Roster | `roster` | Groups and athletes; list-detail with the athlete dashboard on tablets. |
+| ImportAthletes | `roster/import_csv` | "Upload a CSV" from the Roster header: bulk-add athletes (see §7). |
 | TestLibrary | `test_library` | Catalog by category, test detail, video, **New Test** FAB. |
 | CustomTest | `custom_test?testId=` | Custom Test Builder. No id = create, id = edit a USER test. |
 | Recommendations | `recommendations` | Suggested test batteries by setting (school level etc.). |
@@ -282,6 +283,27 @@ delete — every result and membership would vanish. Edits go through `PeopleDao
 The edit starts from the stored athlete so `isRestricted`, `isActive` and `notes` (not on the form)
 survive. `PeopleDaoUpdateTest` covers this. `insertGroup` is still `REPLACE` — fix it the same way
 before anyone builds group editing.
+
+### Bulk athlete import (Upload a CSV)
+Roster header → `ImportAthletesScreen`. The format is defined once in
+`domain/model/people/csv/AthleteCsv.kt` (`AthleteCsvFormat`): exactly six columns
+(`first_name`, `last_name`, `date_of_birth`, `sex`, `email`, `medical_alert`), any order, headers
+case-insensitive; the template and the on-screen guide come from the same constants.
+- **All-or-nothing.** `AthleteCsvValidator` checks the whole file and returns either every athlete
+  or every error with its line number, never a mix. `ImportAthletesUseCase` saves the batch through
+  `PeopleDao.insertIndividuals` (one list `@Insert`, so one transaction, `ABORT` like
+  `insertIndividual`).
+- **Parser.** `Rfc4180Reader`, not `util/CsvParser` (which silently drops malformed rows and can't
+  read `""`). Line numbers are physical lines, correct after a quoted line break.
+- **Dates** are strict `YYYY-MM-DD` (DD/MM vs MM/DD is ambiguous), stored as UTC midnight like the
+  date picker, pre-1970 allowed, future and > 115 years refused. Excel rewrites dates in the local
+  format on save; the error message says so.
+- **Duplicates** (trimmed, case-insensitive first + last name + birth day) are refused within the
+  file and against the roster. `AthleteDuplicateKey` rounds stored birth dates to the nearest day.
+  The import re-checks the roster, since athletes can be added between preview and Import.
+- **The file is never stored.** `ui/roster/CsvFileAccess` reads it once into memory (≤ 1 MB, strict
+  UTF-8 so a Windows-1252 file is refused rather than garbled); the text lives only in the
+  ViewModel. Limit 2,000 rows per file. No schema change.
 
 ### Auth gate
 `AuthGateViewModel` → `ResumeSessionUseCase`: an existing coach on the device → Dashboard, none →

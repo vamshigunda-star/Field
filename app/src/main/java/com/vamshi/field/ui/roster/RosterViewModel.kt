@@ -140,6 +140,10 @@ sealed interface RosterAction {
     data object OnNavigateBack : RosterAction
     data object OnDismissError : RosterAction
     data object OnDismissUserMessage : RosterAction
+    /** Navigation only: opens the Upload CSV screen. Handled by the screen. */
+    data object OnUploadCsv : RosterAction
+    /** A message from another screen, e.g. the CSV import's "Imported 12 athletes". */
+    data class OnShowUserMessage(val message: String) : RosterAction
 }
 
 @HiltViewModel
@@ -278,6 +282,8 @@ class RosterViewModel @Inject constructor(
             
             is RosterAction.OnDismissError -> _uiState.update { it.copy(errorMessage = null) }
             is RosterAction.OnDismissUserMessage -> _uiState.update { it.copy(userMessage = null) }
+            is RosterAction.OnShowUserMessage -> _uiState.update { it.copy(userMessage = action.message) }
+            is RosterAction.OnUploadCsv -> Unit
             // Navigation actions handled by the screen composable
             is RosterAction.OnNavigateToAthleteReport -> Unit
             is RosterAction.OnNavigateBack -> Unit
