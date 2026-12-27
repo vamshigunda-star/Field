@@ -108,9 +108,17 @@ The normative reference data in `app/src/main/assets/norms.csv` is drawn mostly 
 
 The source standards use five classifications; Field consolidates them into three performance zones.
 
-## Acknowledgements
+The demonstration videos linked from each test are hosted on YouTube and belong to their creators.
 
-The normative data was compiled from these sources by **Ayan Ahmad** (Sports and Fitness Occupational Minor (OM), Azim Premji University), working as a research assistant on the project.
+## Credits
+
+- **Azim Premji University**, for funding the project and all the support along the way.
+- **Vamshi Gunda** (Faculty, Azim Premji University) designed and developed Field.
+- **Ayan Ahmad** (Student Research Assistant, Sports and Fitness Occupational Minor (OM), Azim Premji University) compiled the normative data from the sources above.
+- **Testers** who tried early versions and gave feedback.
+- **Teacher Education group members**, Azim Premji University.
+
+The app's typeface is [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), licensed under the SIL Open Font License 1.1.
 
 ## How to cite
 

@@ -12,8 +12,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.*
@@ -211,10 +214,7 @@ fun SettingsContent(
                         subtitle = "Short guides to adding athletes, recording tests and reading results",
                         onClick = { onAction(SettingsAction.OpenHowToUse) },
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 80.dp, end = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
+                    SettingsRowDivider()
                     SettingsRow(
                         icon = Icons.Outlined.TouchApp,
                         title = "Replay Interactive Tour",
@@ -226,18 +226,33 @@ fun SettingsContent(
                 SettingsSectionLabel("Credits", modifier = Modifier.padding(top = 12.dp))
                 SettingsCard {
                     SettingsRow(
+                        icon = Icons.Outlined.AccountBalance,
+                        title = "Azim Premji University",
+                        subtitle = "For funding the project and all the support along the way",
+                    )
+                    SettingsRowDivider()
+                    SettingsRow(
                         icon = Icons.Outlined.Person,
                         title = "Developed by Vamshi Gunda",
-                        subtitle = "Azim Premji University",
+                        subtitle = "Faculty, Azim Premji University",
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 80.dp, end = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
+                    SettingsRowDivider()
                     SettingsRow(
                         icon = Icons.AutoMirrored.Outlined.MenuBook,
                         title = "Norms compiled by Ayan Ahmad",
-                        subtitle = "Sports and Fitness Occupational Minor (OM), Azim Premji University",
+                        subtitle = "Student Research Assistant, Sports and Fitness Occupational Minor (OM), Azim Premji University",
+                    )
+                    SettingsRowDivider()
+                    SettingsRow(
+                        icon = Icons.Outlined.RateReview,
+                        title = "Testers",
+                        subtitle = "Thank you to everyone who tried early versions and gave feedback",
+                    )
+                    SettingsRowDivider()
+                    SettingsRow(
+                        icon = Icons.Outlined.Groups,
+                        title = "Teacher Education group",
+                        subtitle = "Azim Premji University",
                     )
                 }
             }

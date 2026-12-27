@@ -32,6 +32,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +97,15 @@ internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         content = content,
+    )
+}
+
+/** Divider between [SettingsRow]s in one card, inset to start under the text, past the icon tile. */
+@Composable
+internal fun SettingsRowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 80.dp, end = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
     )
 }
 

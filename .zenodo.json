@@ -14,6 +14,10 @@
       "name": "Ahmad, Ayan",
       "affiliation": "Azim Premji University",
       "type": "DataCurator"
+    },
+    {
+      "name": "Azim Premji University",
+      "type": "Sponsor"
     }
   ],
   "license": "MIT",

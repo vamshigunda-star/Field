@@ -36,5 +36,17 @@ Restore) before changing phones.
 uninstall, install the new version, then restore. Version 1.0.3 has a new signing key, so it can't
 install over those versions.
 
-Developed by Vamshi Gunda, Azim Premji University. Norm data compiled by Ayan Ahmad
-(Sports and Fitness Occupational Minor (OM), Azim Premji University). Released under the MIT License.
+## Credits
+
+- **Azim Premji University**, for funding the project and all the support along the way
+- **Vamshi Gunda**, Faculty, Azim Premji University: design and development
+- **Ayan Ahmad**, Student Research Assistant, Sports and Fitness Occupational Minor (OM), Azim Premji University: norm data
+- **Testers** who tried early versions and gave feedback
+- **Teacher Education group**, Azim Premji University
+
+Norms are drawn mostly from *ACSM's Guidelines for Exercise Testing and Prescription* (10th ed.),
+Fukuda's *Assessments for Sport and Athletic Performance*, and Kaminsky's *ACSM's Health-Related
+Physical Fitness Assessment Manual* (3rd ed.). Demonstration videos are hosted on YouTube and
+belong to their creators.
+
+Released under the MIT License.
