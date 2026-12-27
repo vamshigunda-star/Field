@@ -153,6 +153,14 @@ object HowToUseGuides {
                     showZoneLegend = true,
                 ),
                 GuideStep(
+                    title = "Use your judgement",
+                    body = "Norms are a guide, not a prescription. They come from published " +
+                        "studies, and they can't see what you see: an athlete's age and maturity, " +
+                        "injuries, training background, or the conditions on test day. Use the " +
+                        "zones to spot patterns and start conversations, then trust your own " +
+                        "knowledge of the athlete to decide what a result means and what to do next.",
+                ),
+                GuideStep(
                     title = "Compare results",
                     body = "Tap a test to see the latest result, its history across events and how " +
                         "it compares with peers. For a whole group, use the Event Report tab.",

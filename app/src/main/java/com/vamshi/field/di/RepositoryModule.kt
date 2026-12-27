@@ -5,6 +5,8 @@ import com.vamshi.field.data.storage.OnboardingPreferencesStore
 import com.vamshi.field.data.storage.SampleDataPreferencesStore
 import com.vamshi.field.domain.repository.SampleDataPreferences
 import com.vamshi.field.domain.repository.TourPreferencesRepository
+import com.vamshi.field.domain.repository.ReportsHintPreferences
+import com.vamshi.field.domain.repository.WelcomePreferencesRepository
 import com.vamshi.field.data.repository.RecommendationRepositoryImpl
 import com.vamshi.field.data.repository.ReportsRepositoryImpl
 import com.vamshi.field.data.repository.StandardsRepositoryImpl
@@ -60,6 +62,18 @@ abstract class RepositoryModule {
     abstract fun bindTourPreferencesRepository(
         store: OnboardingPreferencesStore
     ): TourPreferencesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindWelcomePreferencesRepository(
+        store: OnboardingPreferencesStore
+    ): WelcomePreferencesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindReportsHintPreferences(
+        store: OnboardingPreferencesStore
+    ): ReportsHintPreferences
 
     @Binds
     @Singleton

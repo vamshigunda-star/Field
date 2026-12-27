@@ -35,6 +35,7 @@ import com.vamshi.field.ui.auth.AuthGateState
 import com.vamshi.field.ui.auth.AuthGateViewModel
 import com.vamshi.field.ui.auth.onboarding.OnboardingScreen
 import com.vamshi.field.ui.auth.restore.RestoreBackupScreen
+import com.vamshi.field.ui.auth.welcome.WelcomeScreen
 import com.vamshi.field.ui.customtest.CustomTestScreen
 import com.vamshi.field.ui.dashboard.DashboardScreen
 import com.vamshi.field.ui.history.EventHistoryScreen
@@ -43,6 +44,7 @@ import com.vamshi.field.ui.help.HowToUseScreen
 import com.vamshi.field.ui.leaderboard.LeaderboardScreen
 import com.vamshi.field.ui.quicktest.QuickTestScreen
 import com.vamshi.field.ui.recommendations.RecommendationsScreen
+import com.vamshi.field.ui.report.ReadingResultsScreen
 import com.vamshi.field.ui.report.ReportScreen
 import com.vamshi.field.ui.roster.GroupDetailsScreen
 import com.vamshi.field.ui.roster.ImportAthletesScreen
@@ -107,6 +109,7 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
 
     val startDestination = when (authGateState) {
         AuthGateState.Authenticated -> Screen.Dashboard.route
+        AuthGateState.FirstLaunch -> Screen.Welcome.route
         AuthGateState.NoAccount -> Screen.Onboarding.route
         AuthGateState.Loading -> Screen.Onboarding.route // unreachable — handled above
     }
@@ -145,6 +148,18 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
         }
     ) {
         // ───── Auth screens ─────
+
+        composable(Screen.Welcome.route) {
+            WelcomeScreen(
+                onGetStarted = {
+                    // The introduction is recorded as seen, so Back from Onboarding leaves the
+                    // app rather than returning to it.
+                    navController.navigate(Screen.Onboarding.route) {
+                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                    }
+                }
+            )
+        }
 
         composable(Screen.Onboarding.route) {
 
@@ -377,6 +392,10 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
 
         // ───── Reports & Results layer ─────
 
+        composable(Screen.ReadingResults.route) {
+            ReadingResultsScreen(onNavigateBack = { navController.popBackStack() })
+        }
+
         composable(Screen.Report.route) { entry ->
             // Set by the testing grid's "View Event Report" exit. Passed through this entry's
             // SavedStateHandle rather than a route argument, because "reports" is also the
@@ -395,6 +414,7 @@ fun ALearningNavGraph(navController: NavHostController, modifier: Modifier = Mod
                 openAthleteRequest = openAthleteId,
                 onOpenAthleteRequestConsumed = { entry.savedStateHandle.remove<String>(OPEN_ATHLETE_ID) },
                 onNavigateBack = { navController.popBackStack() },
+                onOpenReadingResults = { navController.navigate(Screen.ReadingResults.route) },
                 onNavigateToGroup = { groupId ->
                     navController.navigate(Screen.GroupOverview.createRoute(groupId))
                 },

@@ -69,6 +69,7 @@ Routes are in `ui/navigation/Screen.kt`, wired in `ui/navigation/NavGraph.kt`. B
 
 | Screen | Route | Purpose |
 |---|---|---|
+| Welcome | `welcome` | First-launch introduction (3 pages) before Onboarding; once, only with no account. |
 | Onboarding | `onboarding` | Coach name + optional email. No password (see §8). |
 | RestoreBackup | `restore_backup` | Pre-onboarding Drive restore for a reinstalling coach. |
 | Dashboard | `dashboard` | Home: stats, getting-started card, start group event / individual test. |
@@ -325,7 +326,11 @@ through `DeleteGroupUseCase`, so the sample-data lock applies as on the Roster.
 
 ### Auth gate
 `AuthGateViewModel` → `ResumeSessionUseCase`: an existing coach on the device → Dashboard, none →
-Onboarding (5 s timeout falls back to Onboarding). Field has **no password, lock screen or
+Welcome if `welcome_completed` (in `alearning_prefs`) is unset, else Onboarding. The 5 s timeout
+and any error fall back the same way (Welcome or Onboarding), because the very first launch is
+also the slowest. An account always wins over the flag, so updating coaches never see Welcome, and
+opening an account backfills the flag. "Get Started"/"Skip" writes it (synchronously) before
+navigating, so a registration interrupted after Welcome resumes at Onboarding. Field has **no password, lock screen or
 sign-out by design** — a forgotten password must never lock a coach out of athlete data; the
 device lock is the boundary. `users.passwordHash/passwordSalt` are vestigial, kept to avoid a
 schema bump and for backup compatibility.

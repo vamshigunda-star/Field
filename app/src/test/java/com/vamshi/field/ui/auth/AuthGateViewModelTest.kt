@@ -2,6 +2,7 @@ package com.vamshi.field.ui.auth
 
 import com.vamshi.field.domain.repository.AuthRepository
 import com.vamshi.field.domain.repository.SessionManager
+import com.vamshi.field.domain.repository.WelcomePreferencesRepository
 import com.vamshi.field.domain.usecase.auth.FakeAuthRepository
 import com.vamshi.field.domain.usecase.auth.ResumeSessionUseCase
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,8 +76,17 @@ class AuthGateViewModelTest {
         override suspend fun userCount(): Int = throw IllegalStateException("database is corrupt")
     }
 
-    private fun gate(sessionManager: SessionManager, repository: AuthRepository) =
-        AuthGateViewModel(ResumeSessionUseCase(sessionManager, repository))
+    private class FakeWelcomePreferences(var completed: Boolean) : WelcomePreferencesRepository {
+        override suspend fun isWelcomeCompleted(): Boolean = completed
+        override suspend fun setWelcomeCompleted() { completed = true }
+    }
+
+    /** Defaults to a device that has already seen the Welcome introduction. */
+    private fun gate(
+        sessionManager: SessionManager,
+        repository: AuthRepository,
+        welcome: WelcomePreferencesRepository = FakeWelcomePreferences(completed = true),
+    ) = AuthGateViewModel(ResumeSessionUseCase(sessionManager, repository), welcome)
 
     @Test
     fun authGate_whenRepositoryHangs_fallsBackToOnboardingWithinTimeout() = runTest(dispatcher) {
@@ -128,6 +139,50 @@ class AuthGateViewModelTest {
     @Test
     fun authGate_whenNoSessionAndNoAccounts_resolvesToOnboarding() = runTest(dispatcher) {
         val viewModel = gate(FakeSessionManager(null), FakeAuthRepository())
+
+        advanceUntilIdle()
+
+        assertEquals(AuthGateState.NoAccount, viewModel.state.value)
+    }
+
+    // ───── First-launch Welcome ─────
+
+    @Test
+    fun authGate_whenNoAccountAndWelcomeNotSeen_resolvesToFirstLaunch() = runTest(dispatcher) {
+        val viewModel = gate(FakeSessionManager(null), FakeAuthRepository(), FakeWelcomePreferences(false))
+
+        advanceUntilIdle()
+
+        assertEquals(AuthGateState.FirstLaunch, viewModel.state.value)
+    }
+
+    /** An updating coach never sees the introduction, even though the flag was never written. */
+    @Test
+    fun authGate_whenAccountExistsAndWelcomeNeverSeen_opensAppAndRecordsWelcomeSeen() = runTest(dispatcher) {
+        val welcome = FakeWelcomePreferences(false)
+        val viewModel = gate(FakeSessionManager("user-0"), FakeAuthRepository(), welcome)
+
+        advanceUntilIdle()
+
+        assertEquals(AuthGateState.Authenticated, viewModel.state.value)
+        assertTrue(welcome.completed)
+    }
+
+    /** The first launch is the slowest; a timeout there must still show the introduction. */
+    @Test
+    fun authGate_whenRepositoryHangsOnFirstLaunch_fallsBackToWelcome() = runTest(dispatcher) {
+        val viewModel = gate(FakeSessionManager(null), HangingAuthRepository(), FakeWelcomePreferences(false))
+
+        advanceTimeBy(5_001)
+        runCurrent()
+
+        assertEquals(AuthGateState.FirstLaunch, viewModel.state.value)
+    }
+
+    /** Registration interrupted after "Get Started": the next launch resumes at Onboarding. */
+    @Test
+    fun authGate_whenWelcomeSeenButNoAccountYet_resolvesToOnboarding() = runTest(dispatcher) {
+        val viewModel = gate(FakeSessionManager(null), FakeAuthRepository(), FakeWelcomePreferences(true))
 
         advanceUntilIdle()
 

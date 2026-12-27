@@ -1,5 +1,7 @@
 package com.vamshi.field.ui.report
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Info
 import com.vamshi.field.ui.components.FieldTextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -91,6 +93,8 @@ import com.vamshi.field.ui.theme.SportOrange
 fun ReportScreen(
     showNavigationIcon: Boolean,
     onNavigateBack: () -> Unit,
+    /** Opens "Reading the results" from the card under the tabs. */
+    onOpenReadingResults: () -> Unit = {},
     onNavigateToGroup: (String) -> Unit,
     onNavigateToSession: (String, String) -> Unit,
     onNavigateToAthlete: (String) -> Unit,
@@ -181,6 +185,12 @@ fun ReportScreen(
                     }
                 },
                 actions = {
+                    // Always one tap away; the card under the tabs only appears on the first visit.
+                    AppTopBarActionButton(
+                        icon = Icons.Outlined.Info,
+                        contentDescription = "Reading the results",
+                        onClick = onOpenReadingResults
+                    )
                     if (selectedTab == 0 && uiState.athleteData != null) {
                         if (uiState.isExporting) {
                             CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
@@ -231,6 +241,7 @@ fun ReportScreen(
                 onNavigateToAthlete = onNavigateToAthlete,
                 onNavigateToTest = onNavigateToTest,
                 onResumeTesting = onResumeTesting,
+                onOpenReadingResults = onOpenReadingResults,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -287,6 +298,7 @@ private fun ReportsHubContent(
     onNavigateToAthlete: (String) -> Unit,
     onNavigateToTest: (String, String) -> Unit,
     onResumeTesting: (String, String?, String?, List<String>?) -> Unit,
+    onOpenReadingResults: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tabTitles = listOf("Athlete Profile", "Event Report")
@@ -305,6 +317,13 @@ private fun ReportsHubContent(
                     onClick = { onTabSelected(index) }
                 )
             }
+        }
+
+        if (uiState.showNormsCard) {
+            ReadingResultsCard(
+                onClick = onOpenReadingResults,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+            )
         }
 
         if (uiState.showSampleDataBanner) {
@@ -848,6 +867,52 @@ private fun EmptyState(icon: String, title: String, subtitle: String) {
             }
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * First-visit reminder under the tabs that the zones are a guide (see
+ * [ReportsHubUiState.showNormsCard]). The full explanation is on [ReadingResultsScreen], also
+ * reachable from the header's info button.
+ */
+@Composable
+private fun ReadingResultsCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Norms are a guide, not a prescription",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    "Your knowledge of the athlete comes first",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer
+            )
         }
     }
 }

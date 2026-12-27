@@ -44,6 +44,8 @@ sealed class Screen(val route: String) {
         }
     }
     data object Report : Screen("reports")
+    /** Why the zones are a guide, not a verdict. Opened from the card under the Reports tabs. */
+    data object ReadingResults : Screen("reports/reading_results")
     data object Leaderboard : Screen("leaderboard/{eventId}/{groupId}/{mode}") {
         fun createRoute(eventId: String, groupId: String, mode: String) =
             "leaderboard/$eventId/$groupId/$mode"
@@ -95,6 +97,8 @@ sealed class Screen(val route: String) {
     }
 
     // ----- Auth screens -----
+    /** First-launch introduction, before Onboarding. Shown once, and only to a device with no account. */
+    data object Welcome : Screen("welcome")
     /** First-launch account creation: Coach Name (+ optional Email). No password, no lock screen. */
     data object Onboarding : Screen("onboarding")
     /** Pre-auth Google Drive restore, reachable from Onboarding. */

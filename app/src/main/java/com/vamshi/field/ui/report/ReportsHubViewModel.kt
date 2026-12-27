@@ -22,6 +22,7 @@ import java.util.LinkedHashMap
 import com.vamshi.field.domain.model.demo.DemoDataIds
 import com.vamshi.field.domain.model.demo.SampleDataLockedException
 import com.vamshi.field.domain.repository.PeopleRepository
+import com.vamshi.field.domain.repository.ReportsHintPreferences
 import com.vamshi.field.domain.repository.SampleDataPreferences
 import com.vamshi.field.domain.repository.StandardsRepository
 import com.vamshi.field.domain.repository.TestingRepository
@@ -72,7 +73,13 @@ data class ReportsHubUiState(
     val userMessage: String? = null,
     /** The coach's Show sample data setting (not the tour's temporary override). */
     val showSampleData: Boolean = true,
-    val sampleBannerDismissed: Boolean = false
+    val sampleBannerDismissed: Boolean = false,
+    /**
+     * The "Norms are a guide" card under the tabs: shown on the coach's first visit to Reports
+     * only (for as long as that visit's ViewModel lives). Afterwards the header's info button
+     * opens the same explanation.
+     */
+    val showNormsCard: Boolean = false
 ) {
     val showSampleDataBanner: Boolean = showSampleData && !sampleBannerDismissed &&
         athleteRoster.any { (id, _) -> DemoDataIds.isSampleAthlete(id) }
@@ -126,6 +133,7 @@ class ReportsHubViewModel @Inject constructor(
     private val getAthleteRadarData: GetAthleteRadarDataUseCase,
     private val getAthleteRadarTimeline: GetAthleteRadarTimelineUseCase,
     private val sampleDataPreferences: SampleDataPreferences,
+    private val reportsHintPreferences: ReportsHintPreferences,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -170,6 +178,18 @@ class ReportsHubViewModel @Inject constructor(
     private var eventJob: Job? = null
 
     init {
+        // 0. First visit only: show the norms card, and record it as seen straight away.
+        viewModelScope.launch {
+            try {
+                if (!reportsHintPreferences.isNormsCardSeen()) {
+                    _uiState.update { it.copy(showNormsCard = true) }
+                    reportsHintPreferences.setNormsCardSeen()
+                }
+            } catch (e: Exception) {
+                // Non-fatal: the header button still opens the explanation.
+            }
+        }
+
         // 1. Immediately stream the athlete roster for instant search / dropdown opening (< 50ms)
         viewModelScope.launch {
             peopleRepository.getAllIndividuals()
