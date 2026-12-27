@@ -222,7 +222,6 @@ fun DashboardContent(
                     HomeHeader(
                         coachFirstName = uiState.coachFirstName,
                         athleteCount = uiState.activeAthletes,
-                        eventCount = uiState.scheduledTestCount,
                         onSettingsClick = { onAction(DashboardAction.OnSettingsClick) }
                     )
                 }

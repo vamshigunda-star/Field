@@ -58,7 +58,7 @@ import java.util.Locale
  * Home's header (design.md §15): the illustrated banner from the ui-lab mockup with live text.
  *
  * The art (`res/drawable-nodpi/home_header_art.webp`, 2000 × 1000) is the mockup with its text,
- * logo and gear painted out. Everything a coach reads is drawn here, so the name, date and counts
+ * logo and gear painted out. Everything a coach reads is drawn here, so the name, date and count
  * are always theirs. Sizes are fractions of the banner's width, measured off the mockup, so a
  * phone and a tablet both keep its proportions. The banner is at least 2:1 and grows taller
  * rather than clipping when the system font is enlarged or a name wraps.
@@ -67,7 +67,6 @@ import java.util.Locale
 fun HomeHeader(
     coachFirstName: String,
     athleteCount: Int,
-    eventCount: Int,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -173,7 +172,7 @@ fun HomeHeader(
                     )
                     Spacer(Modifier.height(f(0.010f)))
                     Text(
-                        "${countOf(athleteCount, "Athlete")}  •  ${countOf(eventCount, "Event")}",
+                        countOf(athleteCount, "Athlete"),
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontSize = sp(0.036f),
                             lineHeight = sp(0.046f),
@@ -218,6 +217,6 @@ fun HomeHeader(
 @Composable
 private fun HomeHeaderPreview() {
     FieldTheme {
-        HomeHeader("Vamshi", 1, 12, onSettingsClick = {}, modifier = Modifier.padding(16.dp))
+        HomeHeader("Vamshi", 12, onSettingsClick = {}, modifier = Modifier.padding(16.dp))
     }
 }
