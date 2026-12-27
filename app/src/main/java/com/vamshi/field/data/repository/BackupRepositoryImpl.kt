@@ -27,8 +27,18 @@ class BackupRepositoryImpl @Inject constructor(
     private val syncState = MutableStateFlow(false)
     private val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
 
+    // The staged JSON is the whole roster in plain text (dates of birth, medical alerts, notes).
+    // It only has to exist for the length of one upload or restore, so it is deleted after each,
+    // and here as well, which clears any copy left in the cache by versions before 1.0.15.
+    private val stagedBackupFile get() = File(context.cacheDir, STAGED_BACKUP_FILE_NAME)
+
+    init {
+        stagedBackupFile.delete()
+    }
+
     override suspend fun backupToDrive() = withContext(Dispatchers.IO) {
         syncState.value = true
+        val backupFile = stagedBackupFile
         try {
             // Extract all data
             // Named arguments from here down: these payload constructors are long enough
@@ -106,8 +116,9 @@ class BackupRepositoryImpl @Inject constructor(
                     firstName = it.firstName,
                     lastName = it.lastName,
                     username = it.username,
-                    passwordHash = android.util.Base64.encodeToString(it.passwordHash, android.util.Base64.NO_WRAP),
-                    passwordSalt = android.util.Base64.encodeToString(it.passwordSalt, android.util.Base64.NO_WRAP),
+                    // Never back up a legacy password hash: the keys stay, always empty.
+                    passwordHash = "",
+                    passwordSalt = "",
                     email = it.email,
                     createdAt = it.createdAt
                 )
@@ -163,15 +174,14 @@ class BackupRepositoryImpl @Inject constructor(
             )
 
             // Serialize to local cache
-            val json = gson.toJson(payload)
-            val backupFile = File(context.cacheDir, "alearning_backup_staged.json")
-            backupFile.writeText(json)
+            backupFile.writeText(gson.toJson(payload))
 
             // Upload to Google Drive using DriveBackupHelper
             driveBackupHelper.uploadToDrive(context, backupFile)
             
             recordBackupTimestamp(System.currentTimeMillis())
         } finally {
+            backupFile.delete()
             syncState.value = false
         }
     }
@@ -182,9 +192,9 @@ class BackupRepositoryImpl @Inject constructor(
 
     override suspend fun restoreFromDrive(backupId: String) = withContext(Dispatchers.IO) {
         syncState.value = true
+        val backupFile = stagedBackupFile
         try {
             // Download from Google Drive
-            val backupFile = File(context.cacheDir, "alearning_backup_staged.json")
             driveBackupHelper.downloadFromDrive(context, backupFile, backupId)
 
             if (!backupFile.exists()) {
@@ -210,6 +220,7 @@ class BackupRepositoryImpl @Inject constructor(
                 throw BackupException.CorruptedBackup
             }
         } finally {
+            backupFile.delete()
             syncState.value = false
         }
     }
@@ -227,8 +238,9 @@ class BackupRepositoryImpl @Inject constructor(
                 lastName = it.lastName,
                 username = it.username,
                 email = it.email,
-                passwordHash = android.util.Base64.decode(it.passwordHash, android.util.Base64.NO_WRAP),
-                passwordSalt = android.util.Base64.decode(it.passwordSalt, android.util.Base64.NO_WRAP),
+                // Older backups may carry a legacy PBKDF2 hash; nothing reads it, so it is dropped.
+                passwordHash = ByteArray(0),
+                passwordSalt = ByteArray(0),
                 createdAt = it.createdAt
             )
         }
@@ -401,6 +413,7 @@ class BackupRepositoryImpl @Inject constructor(
 
     private companion object {
         const val KEY_LAST_BACKUP_TIMESTAMP = "last_backup_timestamp"
+        const val STAGED_BACKUP_FILE_NAME = "alearning_backup_staged.json"
 
         /** Bump when the payload gains fields that restore needs to branch on. */
         const val PAYLOAD_SCHEMA_VERSION = 1

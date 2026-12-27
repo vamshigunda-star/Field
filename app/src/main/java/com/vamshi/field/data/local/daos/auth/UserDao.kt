@@ -50,4 +50,12 @@ interface UserDao {
      */
     @Query("SELECT * FROM users ORDER BY createdAt DESC")
     suspend fun getAll(): List<UserEntity>
+
+    /**
+     * Empties the vestigial password columns. Accounts made before passwordless onboarding
+     * (October 2026 dev builds) still hold PBKDF2 bytes there; nothing reads them, so they are
+     * only a liability. Matches no rows once cleared, so it is cheap to run on every launch.
+     */
+    @Query("UPDATE users SET passwordHash = X'', passwordSalt = X'' WHERE length(passwordHash) > 0 OR length(passwordSalt) > 0")
+    suspend fun clearLegacyPasswordHashes()
 }
