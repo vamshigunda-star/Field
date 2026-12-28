@@ -86,26 +86,129 @@ fun ReadingResultsScreen(onNavigateBack: () -> Unit) {
                 )
             }
 
-            item(key = "zones") {
-                SectionCard(title = "What the zones show") {
-                    ZoneRow(
+            item(key = "looking_at") {
+                SectionCard(title = "What am I looking at?") {
+                    BodyText(
+                        "When you record a score, Field doesn't just save the number. It also " +
+                            "tells you how good that score is for an athlete of that age and sex."
+                    )
+                }
+            }
+
+            item(key = "why_not_number") {
+                SectionCard(title = "Why not just look at the number?") {
+                    BodyText(
+                        "The same number means different things for different people. Thirty " +
+                            "sit-ups is a great score for a 10-year-old and an ordinary one for " +
+                            "a 17-year-old. A 12-second sprint is good for one age group and slow " +
+                            "for another."
+                    )
+                    BodyText(
+                        "So a score on its own can't tell you whether an athlete is doing well."
+                    )
+                }
+            }
+
+            item(key = "what_is_norm") {
+                SectionCard(title = "What is a norm?") {
+                    BodyText(
+                        "Researchers have tested large numbers of people and written down what " +
+                            "typical scores look like at each age, separately for males and " +
+                            "females. These published results are called norms."
+                    )
+                    BodyText(
+                        "Field compares your athlete's score with the norms for their age and sex."
+                    )
+                }
+            }
+
+            item(key = "norm_sources") {
+                SectionCard(title = "Where do Field's norms come from?") {
+                    BodyText(
+                        "Field's norms come from several published sources, not from one single " +
+                            "study. Many of these sources split results into five or six " +
+                            "categories for each age and sex, such as Superior, Above Average, " +
+                            "Average, Below Average and Poor."
+                    )
+                    BodyText(
+                        "That level of detail is useful for research. On the field it's harder " +
+                            "to act on: when you plan a session, you don't need to know whether a " +
+                            "score is Average or Above Average. You need to know who is doing " +
+                            "well, who is fine and who needs help."
+                    )
+                    BodyText(
+                        "So Field merges those categories into three simple groups. Each " +
+                            "source's categories are mapped onto these three, so every test in " +
+                            "the app is judged the same way, whichever study it came from."
+                    )
+                }
+            }
+
+            item(key = "colours") {
+                SectionCard(title = "What do the colours mean?") {
+                    ZoneExplainRow(
                         Classification.SUPERIOR,
-                        "${ordinal(PerformanceThresholds.SUPERIOR_MIN)} percentile and above",
+                        "Better than most people their age. Most of the study group scored lower.",
                     )
-                    ZoneRow(
+                    ZoneExplainRow(
                         Classification.HEALTHY,
-                        "${ordinal(PerformanceThresholds.HEALTHY_MIN)} to " +
-                            "${ordinal(PerformanceThresholds.SUPERIOR_MIN - 1)} percentile",
+                        "In the normal, healthy range for their age.",
                     )
+                    ZoneExplainRow(
+                        Classification.NEEDS_IMPROVEMENT,
+                        "Below what is expected for their age. This area needs attention.",
+                    )
+                    ZoneExplainRow(
+                        Classification.NO_DATA,
+                        "There is no published standard for this test at this age, so Field " +
+                            "can't judge it. It doesn't mean the score is bad.",
+                        label = "No norm",
+                    )
+                }
+            }
+
+            item(key = "percentile") {
+                val example = PerformanceThresholds.ENCODE_HEALTHY
+                SectionCard(title = "What is the percentile number?") {
+                    BodyText(
+                        "A percentile tells you how many people out of 100 the athlete did " +
+                            "better than. \"${ordinal(example)} percentile\" roughly means they " +
+                            "did better than $example out of 100 people of their age in the study."
+                    )
+                    BodyText(
+                        "It is not a mark out of 100. A $example doesn't mean the athlete " +
+                            "got $example%."
+                    )
+                    BodyText(
+                        "Because Field uses three groups, this number mostly tells you which " +
+                            "colour group the athlete is in:"
+                    )
+                    ZoneRow(Classification.SUPERIOR, "About ${PerformanceThresholds.ENCODE_SUPERIOR}")
+                    ZoneRow(Classification.HEALTHY, "About ${PerformanceThresholds.ENCODE_HEALTHY}")
                     ZoneRow(
                         Classification.NEEDS_IMPROVEMENT,
-                        "Below the ${ordinal(PerformanceThresholds.HEALTHY_MIN)} percentile",
+                        "About ${PerformanceThresholds.ENCODE_NEEDS_IMPROVEMENT}",
                     )
-                    ZoneRow(Classification.NO_DATA, "No norm for this test at this age", label = "No norm")
-                    Spacer(Modifier.height(4.dp))
                     BodyText(
-                        "A percentile is where a result sits compared with the people in the " +
-                            "published study. It is not a mark out of 100."
+                        "So read the colour first. Don't worry about small differences in the " +
+                            "number."
+                    )
+                }
+            }
+
+            item(key = "how_to_use") {
+                SectionCard(title = "How should I use this?") {
+                    BulletText(
+                        "Use the colours to spot which athletes, and which fitness areas, need " +
+                            "more work."
+                    )
+                    BulletText(
+                        "Test again later in the year and see if athletes move from red to " +
+                            "yellow, or yellow to green. That is progress."
+                    )
+                    BulletText(
+                        "Norms are a guide, not a judgement. An athlete in red isn't failing. " +
+                            "It shows where they are today, so you know where to help."
                     )
                 }
             }
@@ -198,6 +301,32 @@ private fun BodyText(text: String) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+@Composable
+private fun BulletText(text: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Text(
+            text = "•",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(16.dp),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Zone chip with a full sentence under it: the sentence is too long to sit beside the chip. */
+@Composable
+private fun ZoneExplainRow(classification: Classification, body: String, label: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (label != null) ZoneChip(classification, label = label) else ZoneChip(classification)
+        BodyText(body)
+    }
 }
 
 @Composable
