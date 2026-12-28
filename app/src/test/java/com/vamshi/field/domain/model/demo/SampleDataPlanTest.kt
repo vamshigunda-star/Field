@@ -126,6 +126,16 @@ class SampleDataPlanTest {
     }
 
     @Test
+    fun oneRepMaxAttempts_climbToTheMax() {
+        plan.scores.filter { it.testId == "test_1rm_squat" }
+            .groupBy { it.athleteId to it.eventId }
+            .forEach { (key, rows) ->
+                val loads = rows.sortedBy { it.createdAt }.map { it.rawScore }
+                assertEquals("$key $loads", loads.sorted(), loads)
+            }
+    }
+
+    @Test
     fun rosterIsTwoSquadsOfTen_andAgesStayInsideOneBracketAllSeason() {
         assertEquals(2, SampleDataset.groups.size)
         SampleDataset.groups.forEach { g -> assertEquals(10, SampleDataset.athletes.count { it.groupId == g.id }) }

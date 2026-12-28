@@ -118,7 +118,13 @@ data class AttemptRow(
     val classificationLabel: String?,
     val deltaRaw: Double?,          // vs the previous trial on the same side
     val deltaPercentile: Int?,
-    val side: BodySide? = null
+    val side: BodySide? = null,
+    /** Which trial this was in its session (per side on a bilateral test), 1-based. */
+    val trialNumber: Int = 1,
+    /** Trials recorded in that session (per side). Above 1, rows of one session need labelling. */
+    val trialCount: Int = 1,
+    /** The trial [com.vamshi.field.domain.model.reports.toReadings] scores the session by. */
+    val isBestTrial: Boolean = false
 )
 
 data class NormBandsForAge(
@@ -135,6 +141,12 @@ data class AthleteTestDetailData(
     val attempts: List<AttemptRow>,
     // Bilateral tests: attempts split by side, for charting one side at a time. Empty otherwise.
     val attemptsBySide: Map<BodySide, List<AttemptRow>> = emptyMap(),
+    /**
+     * The newest session's headline trial ([toReadings]): its best trial, or the weaker side's best
+     * on a bilateral test. The "Latest" line shows this, never simply the last trial typed in,
+     * which is often a tired one. Null when there are no attempts.
+     */
+    val latestHeadline: AttemptRow? = null,
     val bandsByDate: List<NormBandsForAge>,
     val peerLeaderboard: List<LeaderboardRow>?,
     val contextSession: TestingEvent?

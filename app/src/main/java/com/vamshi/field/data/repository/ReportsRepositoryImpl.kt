@@ -477,6 +477,16 @@ class ReportsRepositoryImpl @Inject constructor(
         val dateOf = { r: TestResult -> eventsById[r.eventId]?.date ?: r.createdAt }
         val sortedHistory = history.sortedWith(compareBy(dateOf).thenBy { it.createdAt })
 
+        // Trial position within its session and side, and which trial the session is scored by.
+        // Without these, three same-day trials read like one result entered three times.
+        val trialGroups = sortedHistory.groupBy { it.eventId to it.side }
+        val readings = sortedHistory.toReadings(eventDateOf = { eventsById[it]?.date }) { test.readingRules }
+        val bestTrialIds = readings
+            .flatMap { listOfNotNull(it.left?.best, it.right?.best, it.unsided?.best) }
+            .mapTo(HashSet()) { it.id }
+        // toReadings sorts by when the session happened, so the last reading is the newest one.
+        val latestHeadlineId = readings.lastOrNull()?.headline?.id
+
         val attempts = sortedHistory.mapIndexed { idx, r ->
             // Compare like with like: a left trial against the previous left trial, never
             // against the right leg recorded a moment earlier.
@@ -497,7 +507,10 @@ class ReportsRepositoryImpl @Inject constructor(
                 classificationLabel = r.classification,
                 deltaRaw = deltaRaw,
                 deltaPercentile = deltaPct,
-                side = r.side
+                side = r.side,
+                trialNumber = trialGroups.getValue(r.eventId to r.side).indexOf(r) + 1,
+                trialCount = trialGroups.getValue(r.eventId to r.side).size,
+                isBestTrial = r.id in bestTrialIds
             )
         }
 
@@ -539,6 +552,7 @@ class ReportsRepositoryImpl @Inject constructor(
             attemptsBySide = if (test.isBilateral) {
                 attempts.filter { it.side != null }.groupBy { it.side!! }
             } else emptyMap(),
+            latestHeadline = attempts.firstOrNull { it.resultId == latestHeadlineId },
             bandsByDate = bands,
             peerLeaderboard = peer,
             contextSession = ctxEvent

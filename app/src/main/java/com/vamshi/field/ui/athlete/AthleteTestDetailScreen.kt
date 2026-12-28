@@ -191,7 +191,7 @@ private fun DetailBody(
     onAction: (AthleteTestDetailAction) -> Unit
 ) {
     val data = uiState.data!!
-    val latest = data.attempts.lastOrNull()
+    val latest = data.latestHeadline
     val df = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
     val isDark = isSystemInDarkTheme()
     var attemptsExpanded by remember { mutableStateOf(true) }
@@ -297,8 +297,9 @@ private fun DetailBody(
                         )
                     }
 
-                    // Latest result: one quiet line, not a zone-tinted card. Score, date and zone
-                    // repeat the first attempt row; the percentile is the part only this shows.
+                    // Latest result: one quiet line, not a zone-tinted card. It is the newest
+                    // session's headline (best trial; weaker side on a bilateral test), not the
+                    // last trial typed in, so it matches the zone and rank shown everywhere else.
                     if (latest != null) {
                         LatestResultLine(
                             latest = latest,
@@ -447,7 +448,7 @@ private fun LatestResultLine(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = "Latest · $dateText",
+                    text = latest.side?.let { "Latest · ${it.label} · $dateText" } ?: "Latest · $dateText",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -512,15 +513,49 @@ private fun AttemptRowView(row: AttemptRow, unit: String, inputParadigm: InputPa
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Text(
-                    text = row.side?.let { "${it.label} · ${df.format(Date(row.date))}" } ?: df.format(Date(row.date)),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                val attemptLabel = row.classificationLabel?.takeIf { it.isNotBlank() }
-                    ?: zoneLabel(row.classification)
-                ZoneChip(classification = row.classification, label = attemptLabel)
+                // Line 1: when and which session. The date keeps its bold title style and is never
+                // cut; the session name sits beside it, smaller and quieter, and is the part
+                // that ellipsizes. Wrapping it made trials of one session different heights.
+                Row {
+                    Text(
+                        text = df.format(Date(row.date)),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.alignByBaseline()
+                    )
+                    // Smaller than the date: the date is what a coach scans for.
+                    Text(
+                        text = " · ${row.sessionName}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).alignByBaseline()
+                    )
+                }
+                // Line 2: the zone, then which trial (and side) and whether it is the one the
+                // session is scored by. Chip first so its colour lines up down the list; the
+                // trial text gives way (ellipsizes) before the chip on a narrow screen.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Short zone name ("Healthy", as on the breakdown cards), not the norm's full
+                    // label ("Healthy Fitness Zone"), which left no room for "Best" beside it.
+                    // The Latest line above keeps the full label.
+                    ZoneChip(classification = row.classification, label = zoneLabel(row.classification))
+                    attemptTrialLabel(row)?.let { trial ->
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = trial,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.width(10.dp))
@@ -534,9 +569,10 @@ private fun AttemptRowView(row: AttemptRow, unit: String, inputParadigm: InputPa
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
+                    // Same size as the date: titleLarge out-shouted the rest of the card.
                     Text(
                         text = formatScore(row.rawScore, inputParadigm),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primaryText
                     )
@@ -594,3 +630,15 @@ private fun PeerSheet(rows: List<LeaderboardRow>, highlightId: String, inputPara
         Spacer(Modifier.height(8.dp))
     }
 }
+
+/**
+ * Second line of an attempt card, beside the zone chip: "Right · Trial 2/3 · Best". Without it,
+ * a session's trials were rows with the same date and often the same score, and read like one
+ * result entered several times. Null for a single-trial, single-sided session: nothing to tell
+ * apart.
+ */
+internal fun attemptTrialLabel(row: AttemptRow): String? = listOfNotNull(
+    row.side?.label,
+    "Trial ${row.trialNumber}/${row.trialCount}".takeIf { row.trialCount > 1 },
+    "Best".takeIf { row.trialCount > 1 && row.isBestTrial },
+).takeIf { it.isNotEmpty() }?.joinToString(" · ")

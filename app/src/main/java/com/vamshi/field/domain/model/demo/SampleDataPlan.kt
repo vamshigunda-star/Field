@@ -180,7 +180,11 @@ object SampleDataPlan {
             // Trials scatter below the session's best, never above it: one trial is the best.
             val shortfalls = List(trialCount) { abs(session.gaussian()) * 0.12 * half }
             val bestTrial = shortfalls.min()
-            shortfalls.map { shortfall ->
+            // Two trials may round to the same score, as in real testing; the attempts list labels
+            // each one "Trial n of N", so a repeat reads as a trial, not a duplicate entry.
+            // A 1RM test climbs to the max: lighter attempts first, the heaviest last.
+            val ordered = if (test.id == "test_1rm_squat") shortfalls.sortedDescending() else shortfalls
+            ordered.map { shortfall ->
                 val value = sideBest - direction * (shortfall - bestTrial)
                 record(value, battery, test) to side
             }
