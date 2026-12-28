@@ -409,8 +409,8 @@ class TourDemoTargetsTest {
     @Test
     fun copy_namesTheSampleRowsOnlyWhenTheyAreThere() {
         val demo = resolveTourDemoTargets(groups, categories, athletes, null)
-        assertTrue(tourStepSpec(TourStep.SQUADS, demo).body.contains("Riverside Strikers"))
-        assertFalse(tourStepSpec(TourStep.SQUADS, demo.copy(groupId = "group_a")).body.contains("Riverside Strikers"))
+        assertTrue(tourStepSpec(TourStep.SQUADS, demo).body.contains("Cosmos"))
+        assertFalse(tourStepSpec(TourStep.SQUADS, demo.copy(groupId = "group_a")).body.contains("Cosmos"))
         assertTrue(tourStepSpec(TourStep.OPEN_CATEGORY, demo).body.contains("Muscular Endurance"))
         assertFalse(tourStepSpec(TourStep.PICK_TESTS, demo.copy(categoryId = "cat_cardio")).body.contains("Plank"))
     }

@@ -176,7 +176,7 @@ sealed interface TourNavRequest {
 
 object TourDemoIds {
     const val GROUP = SampleDataset.STRIKERS
-    /** Tony Mehta: the season's biggest improver, so his report has a story to read. */
+    /** Tony Stark: the season's biggest improver, so his report has a story to read. */
     const val ATHLETE = "sample_athlete_tony_mehta"
     const val CATEGORY = "cat_muscular_endurance"
     const val PRACTICE_EVENT_NAME = "Tour practice"
@@ -241,7 +241,7 @@ fun tourStepSpec(step: TourStep, targets: TourDemoTargets): TourStepSpec = when 
         advanceMode = TourAdvanceMode.NEXT_BUTTON,
         title = "Squads & medical alerts",
         body = if (targets.groupId == TourDemoIds.GROUP) {
-            "A group like Riverside Strikers is tested together. On the Athletes tab, a red warning icon flags medical alerts such as Clint's hearing loss."
+            "A group like Cosmos is tested together. On the Athletes tab, a red warning icon flags medical alerts such as Clint's hearing loss."
         } else {
             "A group is tested together in one session. On the Athletes tab, a red warning icon flags medical alerts."
         },
