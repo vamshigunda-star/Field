@@ -107,6 +107,7 @@ sealed interface RosterAction {
     data class OnRemoveAgeBracketFilter(val bracket: AgeBracket) : RosterAction
     data class OnRemoveGroupFilter(val groupId: String) : RosterAction
     data class OnToggleAthleteSelection(val id: String) : RosterAction
+    data object OnClearAthleteSelection : RosterAction
     /** Expands a group card in place. Only the app tour uses it now; a coach's tap opens [OnOpenGroup]. */
     data class OnToggleGroupExpansion(val id: String) : RosterAction
     /** Nav-only: opens Group Details. Handled by the screen. */
@@ -295,6 +296,7 @@ class RosterViewModel @Inject constructor(
                 updateFilters { it.copy(ageBrackets = it.ageBrackets - action.bracket) }
             is RosterAction.OnRemoveGroupFilter -> updateFilters { it.copy(groupIds = it.groupIds - action.groupId) }
             is RosterAction.OnToggleAthleteSelection -> toggleAthleteSelection(action.id)
+            is RosterAction.OnClearAthleteSelection -> _uiState.update { it.copy(selectedAthleteIds = emptySet()) }
             is RosterAction.OnToggleGroupExpansion -> toggleGroupExpansion(action.id)
             is RosterAction.OnDeleteAthlete ->
                 if (DemoDataIds.isSampleAthlete(action.id)) showReadOnly() else requestDeleteAthlete(action.id)

@@ -61,6 +61,12 @@ class TourController internal constructor(
     var isSuspended: Boolean by mutableStateOf(false)
         private set
 
+    /**
+     * The coach folded the tour card down to its title, to see more of the screen. Kept across
+     * steps until they open it again; not saved.
+     */
+    var isCardCollapsed: Boolean by mutableStateOf(false)
+
     /** Performs the tour's navigation. Set by the host on every composition. */
     var navigator: (TourNavRequest) -> Unit = {}
 
@@ -98,6 +104,7 @@ class TourController internal constructor(
         isStartRequested = false
         selectedTestCount = 0
         isSuspended = false
+        isCardCollapsed = false
         state = TourUiState(isActive = true, currentStep = TourStep.TAP_ROSTER, demoTargets = demoTargets)
         navigator(TourNavRequest.GoHome)
     }
@@ -158,6 +165,7 @@ class TourController internal constructor(
         if (!state.isActive) return
         val step = state.currentStep
         when (signal) {
+            TourSignal.AthleteSelected -> if (step == TourStep.SELECT_ATHLETE) next()
             TourSignal.CategoryOpened -> if (step == TourStep.OPEN_CATEGORY) next()
             is TourSignal.TestsSelected -> selectedTestCount = signal.count
             is TourSignal.EventCreated -> if (step == TourStep.TAP_START) {

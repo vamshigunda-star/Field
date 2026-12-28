@@ -1,6 +1,7 @@
 package com.vamshi.field.ui.tour
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -26,9 +28,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -80,8 +87,10 @@ private val HoleCorner = 18.dp
 private val CardMargin = 16.dp
 private val CardGap = 12.dp
 private val CardMaxWidth = 360.dp
-private const val SCRIM_ALPHA = 0.68f
-private const val SCRIM_ALPHA_NO_TARGET = 0.5f
+// Light enough that the screen around the spotlight stays readable: the tour explains the app,
+// it shouldn't hide it.
+private const val SCRIM_ALPHA = 0.42f
+private const val SCRIM_ALPHA_NO_TARGET = 0.4f
 
 /**
  * Draws the tour over the whole app: a dimmed scrim with a rounded cut-out around the current
@@ -139,12 +148,24 @@ fun TourSpotlightOverlay(controller: TourController, modifier: Modifier = Modifi
         var cardSize by remember { mutableStateOf(IntSize.Zero) }
         val safeTop = WindowInsets.safeDrawing.getTop(density)
         val safeBottom = WindowInsets.safeDrawing.getBottom(density)
+        val marginPx = with(density) { CardMargin.roundToPx() }
+        val gapPx = with(density) { CardGap.roundToPx() }
+
+        // The card folds down to its title and buttons when the coach asks, or by itself when the
+        // full card can't fit beside the spotlight (the radar, a trend chart) and would cover it.
+        var fullCardHeight by remember(spec.step) { mutableStateOf(0) }
+        var expandedByCoach by remember(spec.step) { mutableStateOf(false) }
+        val freeSpace = tourCardFreeSpace(containerSize, hole, marginPx, gapPx, safeTop, safeBottom, cardSize.width)
+        val tooTall = fullCardHeight > 0 && fullCardHeight > freeSpace
+        // The last step has no fold button and nothing to cover, so it always shows in full.
+        val collapsed = spec.step != TourStep.DONE && !expandedByCoach && (controller.isCardCollapsed || tooTall)
+
         val target = placeTourCard(
             container = containerSize,
             card = cardSize,
             hole = hole,
-            marginPx = with(density) { CardMargin.roundToPx() },
-            gapPx = with(density) { CardGap.roundToPx() },
+            marginPx = marginPx,
+            gapPx = gapPx,
             safeTop = safeTop,
             safeBottom = safeBottom,
         )
@@ -155,6 +176,16 @@ fun TourSpotlightOverlay(controller: TourController, modifier: Modifier = Modifi
             targetVisible = hole != null,
             nextEnabled = controller.isNextEnabled,
             selectedTestCount = controller.selectedTestCount,
+            collapsed = collapsed,
+            onToggleCollapsed = {
+                if (collapsed) {
+                    expandedByCoach = true
+                    controller.isCardCollapsed = false
+                } else {
+                    expandedByCoach = false
+                    controller.isCardCollapsed = true
+                }
+            },
             onNext = controller::next,
             onBack = controller::back,
             onSkip = controller::skip,
@@ -162,7 +193,10 @@ fun TourSpotlightOverlay(controller: TourController, modifier: Modifier = Modifi
                 .offset { if (measured) offset else target }
                 .widthIn(max = CardMaxWidth)
                 .width(with(density) { (containerSize.width - 2 * CardMargin.roundToPx()).coerceAtLeast(0).toDp() })
-                .onSizeChanged { cardSize = it }
+                .onSizeChanged {
+                    cardSize = it
+                    if (!collapsed) fullCardHeight = it.height
+                }
                 .alpha(if (measured) 1f else 0f)
         )
     }
@@ -246,6 +280,8 @@ private fun TourCard(
     targetVisible: Boolean,
     nextEnabled: Boolean,
     selectedTestCount: Int,
+    collapsed: Boolean,
+    onToggleCollapsed: () -> Unit,
     onNext: () -> Unit,
     onBack: () -> Unit,
     onSkip: () -> Unit,
@@ -254,39 +290,59 @@ private fun TourCard(
     val stepLabel = "${spec.index} of ${spec.totalSteps}"
     Surface(
         modifier = modifier.semantics { paneTitle = "App tour, step $stepLabel" },
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 2.dp,
-        shadowElevation = 12.dp,
+        shadowElevation = 10.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
+        Column(
+            modifier = Modifier
+                .animateContentSize(FieldMotion.defaultSpatial())
+                .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 6.dp)
+        ) {
+            // Header: where you are, then fold and close. Icons, so the title gets the width.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Text(
-                        text = stepLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                            .semantics { contentDescription = "Step $stepLabel" },
-                    )
-                }
-                Spacer(Modifier.weight(1f))
+                val chapter = spec.step.chapter.takeIf { it != TourChapter.NONE }?.label?.uppercase()
+                Text(
+                    text = listOfNotNull(chapter, stepLabel).joinToString("  ·  "),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primaryText,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = "Step $stepLabel" },
+                )
                 if (spec.step != TourStep.DONE) {
-                    FieldTextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Skip tour")
+                    IconButton(onClick = onToggleCollapsed) {
+                        Icon(
+                            if (collapsed) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = if (collapsed) "Show tour details" else "Hide tour details",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                } else {
-                    // Keeps the row height so the card doesn't shrink on the last step.
-                    Spacer(Modifier.heightIn(min = 48.dp))
+                    IconButton(onClick = onSkip) {
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = "Skip tour",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
+            LinearProgressIndicator(
+                progress = { if (spec.totalSteps > 0) spec.index / spec.totalSteps.toFloat() else 0f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 12.dp)
+                    .height(3.dp)
+                    .clearAndSetSemantics { },
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                drawStopIndicator = {},
+            )
+            Spacer(Modifier.size(10.dp))
 
             // Announced as one unit when the step changes.
             Column(
@@ -294,32 +350,26 @@ private fun TourCard(
                     .padding(end = 12.dp)
                     .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
             ) {
-                if (spec.step.chapter != TourChapter.NONE) {
-                    Text(
-                        text = spec.step.chapter.label.uppercase(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primaryText,
-                    )
-                    Spacer(Modifier.size(2.dp))
-                }
                 Text(
                     text = spec.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() },
                 )
-                Spacer(Modifier.size(6.dp))
-                Text(
-                    text = spec.body,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (!collapsed) {
+                    Spacer(Modifier.size(4.dp))
+                    Text(
+                        text = spec.body,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
+            // Kept when folded: on the zones step the legend is the point, and it's short.
             if (spec.showZoneLegend) {
-                Spacer(Modifier.size(12.dp))
+                Spacer(Modifier.size(10.dp))
                 FlowRow(
                     modifier = Modifier.padding(end = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -329,13 +379,14 @@ private fun TourCard(
                 }
             }
 
-            if (spec.showCaptureLegend) {
+            if (!collapsed && spec.showCaptureLegend) {
                 Spacer(Modifier.size(10.dp))
                 CaptureLegend(modifier = Modifier.padding(end = 12.dp))
             }
 
+            // Shown even when folded: it says why Next is disabled.
             if (spec.gateHint != null && !nextEnabled) {
-                Spacer(Modifier.size(10.dp))
+                Spacer(Modifier.size(8.dp))
                 Text(
                     text = "${spec.gateHint} · $selectedTestCount selected",
                     style = MaterialTheme.typography.labelLarge,
@@ -345,22 +396,24 @@ private fun TourCard(
                 )
             }
 
-            Spacer(Modifier.size(8.dp))
+            Spacer(Modifier.size(2.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (spec.index > 1 && spec.canGoBack) {
                     FieldTextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Back")
                     }
+                } else if (spec.step == TourStep.DONE) {
+                    Spacer(Modifier.heightIn(min = 48.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 val showHint = when (spec.advanceMode) {
                     TourAdvanceMode.TAP_TARGET -> targetVisible
                     // Never Next here: only the real control does the job (creating the event,
                     // saving the score) the following steps rely on.
-                    TourAdvanceMode.TAP_THROUGH -> true
+                    TourAdvanceMode.TAP_THROUGH -> targetVisible || !spec.nextWhenHidden
                     TourAdvanceMode.NEXT_BUTTON -> false
                 }
                 if (showHint) {
@@ -477,7 +530,42 @@ internal fun placeTourCard(
         return IntOffset((hole.left - gapPx - card.width).roundToInt(), besideY)
     }
 
+    // Too tall for either side (the overlay has folded the card by now): take the roomier side,
+    // so the card covers as little of the target as it can.
+    val roomBelow = container.height - safeBottom - marginPx - hole.bottom - gapPx
+    val roomAbove = hole.top - gapPx - minY
+    if (roomBelow > 0f || roomAbove > 0f) {
+        return if (roomBelow >= roomAbove) IntOffset(x, below.coerceIn(minY, maxY))
+        else IntOffset(x, above.coerceIn(minY, maxY))
+    }
+
     // Nowhere free: pin to the bottom. Targets show their heading at the top, so covering the
     // bottom hides the least.
     return IntOffset(x, maxY)
+}
+
+/**
+ * The tallest card that fits beside [hole] without covering it, in pixels: the room below or
+ * above it, or the whole height when a card fits to its side (a landscape list pane) or there is
+ * no target. The overlay folds the card down to its title when the full card is taller than this.
+ */
+internal fun tourCardFreeSpace(
+    container: IntSize,
+    hole: Rect?,
+    marginPx: Int,
+    gapPx: Int,
+    safeTop: Int,
+    safeBottom: Int,
+    cardWidth: Int = 0,
+): Int {
+    val fullHeight = container.height - safeTop - safeBottom - 2 * marginPx
+    if (hole == null) return fullHeight
+    if (cardWidth > 0) {
+        val besideRight = container.width - hole.right - gapPx - marginPx
+        val besideLeft = hole.left - gapPx - marginPx
+        if (besideRight >= cardWidth || besideLeft >= cardWidth) return fullHeight
+    }
+    val below = container.height - safeBottom - marginPx - hole.bottom - gapPx
+    val above = hole.top - gapPx - safeTop - marginPx
+    return maxOf(below, above, 0f).roundToInt()
 }

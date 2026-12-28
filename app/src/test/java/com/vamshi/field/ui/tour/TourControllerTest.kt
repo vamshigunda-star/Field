@@ -41,6 +41,7 @@ class TourControllerTest {
     /** Moves one step forward the way the coach would on that step. */
     private fun advanceFrom(step: TourStep) {
         when (step) {
+            TourStep.SELECT_ATHLETE -> controller.onSignal(TourSignal.AthleteSelected)
             TourStep.OPEN_CATEGORY -> controller.onSignal(TourSignal.CategoryOpened)
             TourStep.PICK_TESTS -> {
                 controller.onSignal(TourSignal.TestsSelected(2))
@@ -83,7 +84,10 @@ class TourControllerTest {
             if (from == TourStep.DONE) break
         }
         val expected = listOf(
-            TourStep.SQUADS to listOf(TourNavRequest.OpenRoster),
+            TourStep.ADD_ATHLETE to listOf(TourNavRequest.OpenRoster),
+            TourStep.SELECT_ATHLETE to emptyList(),
+            TourStep.ADD_TO_GROUP to emptyList(),
+            TourStep.SQUADS to emptyList(),
             TourStep.TAP_GROUP_TESTING to listOf(TourNavRequest.GoHome),
             TourStep.OPEN_CATEGORY to listOf(TourNavRequest.OpenCreateEvent(TourDemoIds.GROUP, TourDemoIds.PRACTICE_EVENT_NAME)),
             TourStep.PICK_TESTS to emptyList(),
@@ -122,8 +126,8 @@ class TourControllerTest {
         controller.next()
         assertEquals(TourStep.TAP_REPORTS, controller.state.currentStep)
         assertEquals(listOf<TourNavRequest>(TourNavRequest.GoHome), nav)
-        assertEquals(7, controller.currentSpec!!.totalSteps)
-        assertEquals(3, controller.currentSpec!!.index)
+        assertEquals(10, controller.currentSpec!!.totalSteps)
+        assertEquals(6, controller.currentSpec!!.index)
         controller.back()
         assertEquals(TourStep.SQUADS, controller.state.currentStep)
     }
@@ -230,7 +234,7 @@ class TourControllerTest {
         assertEquals(1, finishedCount)
 
         setUp()
-        startAt(TourStep.SQUADS)
+        startAt(TourStep.ADD_ATHLETE)
         controller.onSystemBack()
         assertEquals(TourStep.TAP_ROSTER, controller.state.currentStep)
     }
@@ -259,10 +263,36 @@ class TourControllerTest {
         assertFalse(controller.onTargetTapped(TourTargetId.NAV_REPORTS))
         assertEquals(TourStep.TAP_ROSTER, controller.state.currentStep)
         assertTrue(controller.onTargetTapped(TourTargetId.NAV_ROSTER))
-        assertEquals(TourStep.SQUADS, controller.state.currentStep)
+        assertEquals(TourStep.ADD_ATHLETE, controller.state.currentStep)
         // A double tap never skips a step.
         assertFalse(controller.onTargetTapped(TourTargetId.NAV_ROSTER))
-        assertEquals(TourStep.SQUADS, controller.state.currentStep)
+        assertEquals(TourStep.ADD_ATHLETE, controller.state.currentStep)
+    }
+
+    @Test
+    fun selectStep_movesOnOnlyWhenAnAthleteIsTicked() {
+        startAt(TourStep.ADD_ATHLETE)
+        // A stray selection signal before the tick step is ignored.
+        controller.onSignal(TourSignal.AthleteSelected)
+        assertEquals(TourStep.ADD_ATHLETE, controller.state.currentStep)
+        controller.next()
+        assertEquals(TourStep.SELECT_ATHLETE, controller.state.currentStep)
+        assertEquals(TourAdvanceMode.TAP_THROUGH, controller.currentSpec!!.advanceMode)
+        controller.onSignal(TourSignal.AthleteSelected)
+        assertEquals(TourStep.ADD_TO_GROUP, controller.state.currentStep)
+        // A second tick on the bar step doesn't skip ahead.
+        controller.onSignal(TourSignal.AthleteSelected)
+        assertEquals(TourStep.ADD_TO_GROUP, controller.state.currentStep)
+        // The roster steps stay on Roster: no navigation between them.
+        assertTrue(nav.isEmpty())
+    }
+
+    @Test
+    fun selectStep_offersNextWhenTheCheckboxIsMissing_butScoreAndStartNeverDo() {
+        assertTrue(tourStepSpec(TourStep.SELECT_ATHLETE, demo).nextWhenHidden)
+        assertFalse(tourStepSpec(TourStep.TAP_START, demo).nextWhenHidden)
+        assertFalse(tourStepSpec(TourStep.ENTER_SCORE, demo).nextWhenHidden)
+        assertFalse(tourStepSpec(TourStep.OPEN_CATEGORY, demo).nextWhenHidden)
     }
 
     @Test
@@ -417,6 +447,35 @@ class TourCardPlacementTest {
         val hole = Rect(0f, 500f, 160f, 600f)
         val p = placeTourCard(wide, card, hole, marginPx = 40, gapPx = 30, safeTop = 50, safeBottom = 50)
         assertEquals(190, p.x)
+    }
+
+    @Test
+    fun tallTargetWithRoomAboveOnly_putsTheCardAbove_notOverIt() {
+        // A radar or trend chart: too tall for the card below, some room above.
+        val hole = Rect(0f, 700f, 1080f, 2300f)
+        val p = place(hole)
+        assertEquals(140, p.y)
+        assertTrue(p.y < hole.top)
+    }
+
+    @Test
+    fun freeSpace_isTheRoomierSideOfTheTarget() {
+        val hole = Rect(0f, 700f, 1080f, 2000f)
+        val free = tourCardFreeSpace(screen, hole, marginPx = 40, gapPx = 30, safeTop = 100, safeBottom = 80)
+        // Above: 700 - 30 - 100 - 40 = 530. Below: 2400 - 80 - 40 - 2000 - 30 = 250.
+        assertEquals(530, free)
+    }
+
+    @Test
+    fun freeSpace_withoutATarget_isTheWholeSafeHeight() {
+        assertEquals(2400 - 100 - 80 - 80, tourCardFreeSpace(screen, null, 40, 30, 100, 80))
+    }
+
+    @Test
+    fun freeSpace_besideATallTargetInLandscape_isTheWholeHeight() {
+        val wide = IntSize(2400, 1080)
+        val hole = Rect(200f, 150f, 1100f, 1000f)
+        assertEquals(1080 - 50 - 50 - 80, tourCardFreeSpace(wide, hole, 40, 30, 50, 50, cardWidth = 900))
     }
 
     @Test

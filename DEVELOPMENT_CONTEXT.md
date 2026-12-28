@@ -336,7 +336,8 @@ device lock is the boundary. `users.passwordHash/passwordSalt` are vestigial, ke
 schema bump and for backup compatibility.
 
 ### Interactive app tour (`ui/tour/`)
-A 16-step spotlight tour over the real screens, in four chapters: Roster (tab, Varsity squad) →
+A 19-step spotlight tour over the real screens, in four chapters: Roster (tab, + to add an athlete,
+tick one, the Add to Group bar, Varsity squad) →
 Create an event (Group Testing, open Muscular Endurance, pick ≥ 2 tests, Start) → Live testing
 (tabs, toolbar, capture-method legend, enter one score, Finish) → Results (Reports tab, radar,
 Individual Test Breakdown, tap a test → trend chart) → done. The step table is `TourStep` in
@@ -344,7 +345,9 @@ Individual Test Breakdown, tap a test → trend chart) → done. The step table 
 - **Practice event.** Start creates a real event ("Tour practice"). Its id is kept in prefs
   (`tour_practice_event_id`) and `DeleteTourPracticeEventUseCase` deletes it on Done, on Skip, and
   on a cold start with no tour running (app killed mid-tour); its results and cross-refs go with
-  it by cascade. Nothing else the tour does writes rows.
+  it by cascade. Nothing else the tour does writes rows: the Roster steps explain adding an athlete
+  and adding to a group without doing either. The tick on `SELECT_ATHLETE` is UI-only selection;
+  `RosterScreen` clears it when the tour moves past the bar step, ends, or leaves Roster.
 - Advance modes: TAP_TARGET (tap consumed, tour navigates), NEXT_BUTTON (read-only; `interactive`
   lets touches through, e.g. picking tests, with Next gated on 2 selected), TAP_THROUGH (the real
   control works and the screen reports a `TourSignal`). The overlay steps aside while the keypad
@@ -353,6 +356,11 @@ Individual Test Breakdown, tap a test → trend chart) → done. The step table 
   handed down via `LocalTourController`. It navigates only through `TourNavRequest`s, performed by
   `NavHostController.handleTourNavRequest` in `NavGraph.kt`. Controls opt in with
   `Modifier.tourTarget(id)`, a no-op while no tour runs.
+- The card is kept small (light 0.42 scrim, titleMedium/bodyMedium, ✕ to skip) and folds to its
+  title and buttons: by the coach (chevron, kept across steps), or by itself when the full card is
+  taller than the room beside the spotlight (`tourCardFreeSpace`), so it never sits over a tall
+  target like the radar or a trend chart. The zones legend stays when folded. `placeTourCard`
+  falls back to the roomier side of the target before pinning to the bottom.
 - `TourSpotlightOverlay` sits after the Scaffold in `AdaptiveNavigationWrapper`, so it covers the
   bottom bar and rail. Input is blocked by transparent boxes around the cut-out (never over it on a
   tap step), because Compose can't pass a parent's touch through to a sibling below.

@@ -103,9 +103,15 @@ private fun RowScope.RosterTabSegment(label: String, selected: Boolean, onClick:
 @Composable
 fun AthleteTabContent(
     uiState: RosterUiState,
-    onAction: (RosterAction) -> Unit
+    onAction: (RosterAction) -> Unit,
+    /** The athlete whose checkbox the app tour spotlights, or null when no tour step needs it. */
+    tourAthleteId: String? = null
 ) {
     val filters = uiState.athleteFilters
+    val listState = rememberLazyListState()
+    LaunchedEffect(tourAthleteId) {
+        if (tourAthleteId != null) listState.animateScrollToItem(0)
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -154,6 +160,7 @@ fun AthleteTabContent(
         }
 
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
@@ -178,7 +185,10 @@ fun AthleteTabContent(
                     onToggleSelection = { onAction(RosterAction.OnToggleAthleteSelection(athlete.id)) },
                     onDelete = { onAction(RosterAction.OnDeleteAthlete(athlete.id)) },
                     onEdit = { onAction(RosterAction.OnEditAthlete(athlete.id)) },
-                    onClick = { onAction(RosterAction.OnNavigateToAthleteReport(athlete.id)) }
+                    onClick = { onAction(RosterAction.OnNavigateToAthleteReport(athlete.id)) },
+                    selectModifier = if (athlete.id == tourAthleteId) {
+                        Modifier.tourTarget(TourTargetId.ROSTER_ATHLETE_SELECT)
+                    } else Modifier
                 )
             }
             if (uiState.filteredAthletes.isNotEmpty()) {
@@ -504,7 +514,8 @@ fun SwipeableAthleteCard(
     onDelete: () -> Unit,
     onEdit: () -> Unit,
     onClick: () -> Unit,
-    isSample: Boolean = false
+    isSample: Boolean = false,
+    selectModifier: Modifier = Modifier
 ) {
     // A sample athlete still answers the swipe: onDelete shows the read-only message.
     val dismissState = rememberSwipeToDismissBoxState(
@@ -549,7 +560,8 @@ fun SwipeableAthleteCard(
             onToggleSelection = onToggleSelection,
             onEdit = onEdit,
             onClick = onClick,
-            isSample = isSample
+            isSample = isSample,
+            selectModifier = selectModifier
         )
     }
 }
@@ -562,7 +574,9 @@ fun ModernAthleteCard(
     onToggleSelection: () -> Unit,
     onEdit: () -> Unit,
     onClick: () -> Unit,
-    isSample: Boolean = false
+    isSample: Boolean = false,
+    /** Applied to the selection checkbox (the app tour spotlights it). */
+    selectModifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val initials = "${athlete.firstName.first()}${athlete.lastName.first()}".uppercase()
@@ -587,7 +601,7 @@ fun ModernAthleteCard(
         ) {
             // Custom Checkbox
             Box(
-                modifier = Modifier
+                modifier = selectModifier
                     .size(24.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(
@@ -1009,12 +1023,12 @@ fun SearchBar(
 }
 
 @Composable
-fun ContextualActionBar(selectedCount: Int, onAddToGroup: () -> Unit) {
+fun ContextualActionBar(selectedCount: Int, onAddToGroup: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.primary,
         shape = RoundedCornerShape(16.dp),
         shadowElevation = 8.dp,
-        modifier = Modifier.fillMaxWidth().height(64.dp)
+        modifier = modifier.fillMaxWidth().height(64.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 20.dp),

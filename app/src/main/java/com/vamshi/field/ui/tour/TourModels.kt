@@ -26,6 +26,9 @@ enum class TourChapter(val label: String) {
 /** The steps in order. [screen] is where the step is shown; moving between screens navigates. */
 enum class TourStep(val chapter: TourChapter, val screen: TourScreen) {
     TAP_ROSTER(TourChapter.ROSTER, TourScreen.HOME),
+    ADD_ATHLETE(TourChapter.ROSTER, TourScreen.ROSTER),
+    SELECT_ATHLETE(TourChapter.ROSTER, TourScreen.ROSTER),
+    ADD_TO_GROUP(TourChapter.ROSTER, TourScreen.ROSTER),
     SQUADS(TourChapter.ROSTER, TourScreen.ROSTER),
     TAP_GROUP_TESTING(TourChapter.CREATE_EVENT, TourScreen.HOME),
     OPEN_CATEGORY(TourChapter.CREATE_EVENT, TourScreen.CREATE_EVENT),
@@ -62,6 +65,9 @@ fun availableTourSteps(targets: TourDemoTargets): List<TourStep> =
 /** A control the tour can spotlight. Tagged in the UI with `Modifier.tourTarget(id)`. */
 enum class TourTargetId {
     NAV_ROSTER,
+    ROSTER_ADD_ATHLETE,
+    ROSTER_ATHLETE_SELECT,
+    ROSTER_ADD_TO_GROUP,
     ROSTER_GROUP_CARD,
     HOME_GROUP_TESTING_CARD,
     CREATE_EVENT_CATEGORY,
@@ -94,6 +100,7 @@ enum class TourAdvanceMode {
 
 /** Outcomes a screen reports to the tour while a step waits on them. */
 sealed interface TourSignal {
+    data object AthleteSelected : TourSignal
     data object CategoryOpened : TourSignal
     data class TestsSelected(val count: Int) : TourSignal
     data class EventCreated(val eventId: String, val groupId: String) : TourSignal
@@ -119,6 +126,12 @@ data class TourStepSpec(
     /** False once going back would repeat something that can't be undone (creating the event). */
     val canGoBack: Boolean = true,
     val primaryActionLabel: String = "Next",
+    /**
+     * On a [TourAdvanceMode.TAP_THROUGH] step: offer Next while the control isn't on screen
+     * (an empty or filtered roster), instead of waiting on a tap that can't happen. Never on a
+     * step whose tap does work later steps rely on.
+     */
+    val nextWhenHidden: Boolean = false,
     /** Position among this run's available steps, 1-based. */
     val index: Int = 0,
     val totalSteps: Int = 0,
@@ -194,8 +207,31 @@ fun tourStepSpec(step: TourStep, targets: TourDemoTargets): TourStepSpec = when 
         targetId = TourTargetId.NAV_ROSTER,
         advanceMode = TourAdvanceMode.TAP_TARGET,
         title = "Build your roster",
-        body = "Your athletes and groups live in Roster. Field ships with sample squads so you can explore right away.",
+        body = "Your athletes and groups live in Roster. Sample squads are already loaded so you can explore.",
         tapHint = "Tap Roster to continue",
+    )
+    TourStep.ADD_ATHLETE -> TourStepSpec(
+        step = step,
+        targetId = TourTargetId.ROSTER_ADD_ATHLETE,
+        advanceMode = TourAdvanceMode.NEXT_BUTTON,
+        title = "Add an athlete",
+        body = "Tap + to register one athlete: name, date of birth and sex, which pick the norms they're graded against. For a whole class, use Upload a CSV at the top.",
+    )
+    TourStep.SELECT_ATHLETE -> TourStepSpec(
+        step = step,
+        targetId = TourTargetId.ROSTER_ATHLETE_SELECT,
+        advanceMode = TourAdvanceMode.TAP_THROUGH,
+        title = "Select athletes",
+        body = "Tick the box beside an athlete to select them. Tick as many as you like.",
+        tapHint = "Tick the box",
+        nextWhenHidden = true,
+    )
+    TourStep.ADD_TO_GROUP -> TourStepSpec(
+        step = step,
+        targetId = TourTargetId.ROSTER_ADD_TO_GROUP,
+        advanceMode = TourAdvanceMode.NEXT_BUTTON,
+        title = "Add them to a group",
+        body = "Tap Choose and pick a group to add everyone you ticked at once. Opening a group gives you Add athletes there too.",
     )
     TourStep.SQUADS -> TourStepSpec(
         step = step,
@@ -203,9 +239,9 @@ fun tourStepSpec(step: TourStep, targets: TourDemoTargets): TourStepSpec = when 
         advanceMode = TourAdvanceMode.NEXT_BUTTON,
         title = "Squads & medical alerts",
         body = if (targets.groupId == TourDemoIds.GROUP) {
-            "Organize athletes into groups like Varsity Football. On the Athletes tab, a red warning icon flags medical alerts such as Sarah's asthma."
+            "A group like Varsity Football is tested together. On the Athletes tab, a red warning icon flags medical alerts such as Sarah's asthma."
         } else {
-            "Organize athletes into groups and test a whole squad at once. On the Athletes tab, a red warning icon flags medical alerts."
+            "A group is tested together in one session. On the Athletes tab, a red warning icon flags medical alerts."
         },
     )
     TourStep.TAP_GROUP_TESTING -> TourStepSpec(

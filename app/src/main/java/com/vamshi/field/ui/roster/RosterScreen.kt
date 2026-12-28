@@ -43,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +57,14 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import com.vamshi.field.ui.tour.LocalTourController
+import com.vamshi.field.ui.tour.TourSignal
 import com.vamshi.field.ui.tour.TourStep
+import com.vamshi.field.ui.tour.TourTargetId
+import com.vamshi.field.ui.tour.tourTarget
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -99,9 +107,57 @@ fun RosterScreen(
     )
     val scope = rememberCoroutineScope()
 
-    // Tour step 2: show the Groups tab with the sample squad open, so its members are visible.
+    // The tour's Roster chapter: the athlete steps (add, tick, add to group) on the Athletes tab,
+    // then the Groups tab with the sample squad open so its members are visible.
     val tourController = LocalTourController.current
-    val onSquadsStep = tourController?.state?.let { it.isActive && it.currentStep == TourStep.SQUADS } == true
+    val tourStep = tourController?.state?.takeIf { it.isActive }?.currentStep
+    val onSquadsStep = tourStep == TourStep.SQUADS
+    val onAthleteStep = tourStep == TourStep.ADD_ATHLETE || tourStep == TourStep.SELECT_ATHLETE ||
+        tourStep == TourStep.ADD_TO_GROUP
+    val tourAthleteId = if (onAthleteStep) uiState.filteredAthletes.firstOrNull()?.id else null
+    // True while the selection on screen is one the tour made, so it is cleared when the tour moves
+    // on or ends. Saved: the tour itself survives rotation.
+    var tourOwnsSelection by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(onAthleteStep) {
+        if (onAthleteStep && uiState.currentTab != RosterTab.ATHLETES) {
+            viewModel.onAction(RosterAction.OnTabSelected(RosterTab.ATHLETES))
+        }
+    }
+    LaunchedEffect(tourStep, tourAthleteId) {
+        val selected = viewModel.uiState.value.selectedAthleteIds
+        when (tourStep) {
+            // Selecting hides the + button, and the tick step must start from an empty selection.
+            TourStep.ADD_ATHLETE -> {
+                if (selected.isNotEmpty()) viewModel.onAction(RosterAction.OnClearAthleteSelection)
+                tourOwnsSelection = false
+            }
+            TourStep.SELECT_ATHLETE -> {
+                if (selected.isNotEmpty()) viewModel.onAction(RosterAction.OnClearAthleteSelection)
+                tourOwnsSelection = true
+                // The coach's tick moves the tour on.
+                viewModel.uiState.first { it.selectedAthleteIds.isNotEmpty() }
+                tourController?.onSignal(TourSignal.AthleteSelected)
+            }
+            // Coming back from Squads: show the bar again with the athlete the coach ticked.
+            TourStep.ADD_TO_GROUP -> if (selected.isEmpty() && tourAthleteId != null) {
+                viewModel.onAction(RosterAction.OnToggleAthleteSelection(tourAthleteId))
+                tourOwnsSelection = true
+            }
+            else -> if (tourOwnsSelection) {
+                viewModel.onAction(RosterAction.OnClearAthleteSelection)
+                tourOwnsSelection = false
+            }
+        }
+    }
+    // The tour can leave Roster from an athlete step (Home, or skipping from the bottom bar).
+    DisposableEffect(Unit) {
+        onDispose {
+            if (tourOwnsSelection) {
+                viewModel.onAction(RosterAction.OnClearAthleteSelection)
+                tourOwnsSelection = false
+            }
+        }
+    }
     val tourGroupId = if (onSquadsStep) {
         val preferred = tourController?.state?.demoTargets?.groupId
         uiState.filteredGroups.firstOrNull { it.id == preferred }?.id ?: uiState.filteredGroups.firstOrNull()?.id
@@ -130,6 +186,7 @@ fun RosterScreen(
                     uiState = uiState,
                     showNavigationIcon = showNavigationIcon,
                     tourGroupId = tourGroupId,
+                    tourAthleteId = tourAthleteId,
                     onAction = { action ->
                         when (action) {
                             is RosterAction.OnNavigateBack -> {
@@ -185,6 +242,8 @@ fun RosterContent(
     showNavigationIcon: Boolean = true,
     /** The group the app tour spotlights (step 2), or null when no tour is on that step. */
     tourGroupId: String? = null,
+    /** The athlete whose checkbox the app tour spotlights, or null when no tour step needs it. */
+    tourAthleteId: String? = null,
     onAction: (RosterAction) -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -241,6 +300,7 @@ fun RosterContent(
         floatingActionButton = {
             if (uiState.selectedAthleteIds.isEmpty()) {
                 FloatingActionButton(
+                    modifier = Modifier.tourTarget(TourTargetId.ROSTER_ADD_ATHLETE),
                     onClick = {
                         if (uiState.currentTab == RosterTab.ATHLETES) {
                             onAction(RosterAction.OnShowRegisterAthleteDialog)
@@ -276,7 +336,7 @@ fun RosterContent(
                         message = uiState.errorMessage,
                         onDismiss = { onAction(RosterAction.OnDismissError) }
                     )
-                    uiState.currentTab == RosterTab.ATHLETES -> AthleteTabContent(uiState, onAction)
+                    uiState.currentTab == RosterTab.ATHLETES -> AthleteTabContent(uiState, onAction, tourAthleteId)
                     uiState.currentTab == RosterTab.GROUPS -> GroupsTabContent(uiState, onAction, tourGroupId)
                 }
                 
@@ -289,7 +349,8 @@ fun RosterContent(
                 ) {
                     ContextualActionBar(
                         selectedCount = uiState.selectedAthleteIds.size,
-                        onAddToGroup = { onAction(RosterAction.OnShowAddToGroupDialog) }
+                        onAddToGroup = { onAction(RosterAction.OnShowAddToGroupDialog) },
+                        modifier = Modifier.tourTarget(TourTargetId.ROSTER_ADD_TO_GROUP)
                     )
                 }
             }
