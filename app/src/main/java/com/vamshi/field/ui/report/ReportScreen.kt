@@ -2,6 +2,7 @@ package com.vamshi.field.ui.report
 
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Info
+import com.vamshi.field.ui.components.MedicalAlertChip
 import com.vamshi.field.ui.components.FieldTextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -602,37 +603,24 @@ private fun AthletePickerRow(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(selectedName, modifier = Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        selectedName,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
                     if (selectedId != null && DemoDataIds.isSampleAthlete(selectedId)) {
                         Spacer(Modifier.width(8.dp))
                         SampleBadge()
                     }
-                    if (athleteData != null && (athleteData.athlete.medicalAlert != null || athleteData.athlete.isRestricted)) {
-                        Spacer(Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.errorContainer
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.Warning,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = athleteData.athlete.medicalAlert ?: "Restricted",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
+                }
+                // Own line, not beside the name: a long alert in the same Row took the width and
+                // squeezed the name to one letter per line.
+                if (athleteData != null && (athleteData.athlete.medicalAlert != null || athleteData.athlete.isRestricted)) {
+                    Spacer(Modifier.height(4.dp))
+                    MedicalAlertChip(athleteData.athlete.medicalAlert ?: "Restricted")
                 }
                 if (athleteData != null) {
                     Text(

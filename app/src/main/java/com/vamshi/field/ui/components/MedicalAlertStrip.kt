@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
@@ -70,5 +71,39 @@ fun medicalAlertText(medicalAlert: String?, isRestricted: Boolean): String? {
         isRestricted && alert != null -> "Restricted · $alert"
         isRestricted -> "Restricted"
         else -> alert
+    }
+}
+
+/**
+ * Compact one-line form of [MedicalAlertStrip] for headers that name an athlete. Give it a line of
+ * its own: beside the name in a Row, a long alert took the width and squeezed the name to one
+ * letter per line. Ellipsized here; the full text is in the strip on the testing screens.
+ */
+@Composable
+fun MedicalAlertChip(text: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.semantics { contentDescription = "Medical alert: $text" },
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.errorContainer
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(12.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

@@ -8,10 +8,22 @@ import org.junit.Test
 class DemoDataIdsTest {
 
     @Test
-    fun ids_matchTheSeededSampleRows() {
-        assertEquals(setOf("group_varsity_id", "group_junior_id"), DemoDataIds.GROUPS)
-        assertEquals(5, DemoDataIds.ATHLETES.size)
-        assertEquals(10, DemoDataIds.EVENTS.size)
+    fun ids_coverTheSeededSampleRows() {
+        assertEquals(setOf("sample_group_avengers", "sample_group_guardians"), SampleDataset.groupIds)
+        assertEquals(20, SampleDataset.athleteIds.size)
+        assertEquals(9, SampleDataset.eventIds.size)
+        assertTrue(DemoDataIds.GROUPS.containsAll(SampleDataset.groupIds))
+        assertTrue(DemoDataIds.ATHLETES.containsAll(SampleDataset.athleteIds))
+        assertTrue(DemoDataIds.EVENTS.containsAll(SampleDataset.eventIds))
+    }
+
+    @Test
+    fun legacyIds_stayRecognisedAsSample() {
+        // A backup taken before sample data v2 restores these; they must stay hidden and locked
+        // until SampleDataSeeder replaces them.
+        assertEquals(setOf("group_varsity_id", "group_junior_id"), DemoDataIds.LEGACY_GROUPS)
+        assertTrue(DemoDataIds.GROUPS.containsAll(DemoDataIds.LEGACY_GROUPS))
+        assertTrue(DemoDataIds.ATHLETES.containsAll(DemoDataIds.LEGACY_ATHLETES))
         assertTrue("event_benchmark_0" in DemoDataIds.EVENTS)
         assertTrue("event_benchmark_9" in DemoDataIds.EVENTS)
         assertFalse("event_benchmark_10" in DemoDataIds.EVENTS)

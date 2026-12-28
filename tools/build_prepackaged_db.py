@@ -4,7 +4,6 @@ import csv
 import uuid
 import time
 import re
-import random
 
 # Resolved from this file so the script works from any checkout, not just the original machine.
 ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "main", "assets")
@@ -171,90 +170,10 @@ with open(os.path.join(ASSETS_DIR, "recommendation_tests.csv"), "r", encoding="u
             (row["recommendationCategoryId"], row["testId"], parse_int(row.get("sortOrder"), 0), 1 if row.get("required", "").upper() == "TRUE" else 0)
         )
 
-# 7. Insert Preloaded Groups, Athletes, Memberships, Events & Results
-cursor.execute("INSERT INTO groups (id, name, location, cycle, category, createdAt, updatedAt, isDeleted) VALUES ('group_varsity_id', 'Varsity Football', 'Main Field', 'Fall 2026', 'TEAM', ?, ?, 0)", (now, now))
-cursor.execute("INSERT INTO groups (id, name, location, cycle, category, createdAt, updatedAt, isDeleted) VALUES ('group_junior_id', 'Junior Basketball', 'Gymnasium', 'Winter 2026', 'TEAM', ?, ?, 0)", (now, now))
-
-athletes = [
-    ("athlete_alex", "Alex", "Mercer", 1201824000000, "MALE", None, 0),
-    ("athlete_sarah", "Sarah", "Connor", 1244764800000, "FEMALE", "Asthma", 0),
-    ("athlete_marcus", "Marcus", "Fenix", 1195516800000, "MALE", "Previous ACL Sprain", 0),
-    ("athlete_lara", "Lara", "Croft", 1234569600000, "FEMALE", None, 0),
-    ("athlete_john", "John", "Doe", 1229731200000, "MALE", None, 0)
-]
-
-for a in athletes:
-    cursor.execute(
-        "INSERT INTO individuals (id, firstName, lastName, dateOfBirth, sex, medicalAlert, isRestricted, email, isActive, notes, createdAt, updatedAt, isDeleted) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 1, NULL, ?, ?, 0)",
-        (a[0], a[1], a[2], a[3], a[4], a[5], a[6], now, now)
-    )
-
-memberships = [
-    ("group_varsity_id", "athlete_alex"),
-    ("group_varsity_id", "athlete_sarah"),
-    ("group_varsity_id", "athlete_marcus"),
-    ("group_varsity_id", "athlete_lara"),
-    ("group_junior_id", "athlete_lara"),
-    ("group_junior_id", "athlete_john")
-]
-for m in memberships:
-    cursor.execute("INSERT INTO group_members (groupId, individualId, dateJoined) VALUES (?, ?, ?)", (m[0], m[1], now))
-
-test_ids = ["test_push_up", "test_5_10_5_shuttle_run", "test_shuttle_run", "test_1rm_squat", "test_t"]
-base_scores = {
-    "athlete_alex": {"test_push_up": 40.0, "test_5_10_5_shuttle_run": 5.5, "test_shuttle_run": 30.0, "test_1rm_squat": 100.0, "test_t": 11.0},
-    "athlete_sarah": {"test_push_up": 25.0, "test_5_10_5_shuttle_run": 6.0, "test_shuttle_run": 25.0, "test_1rm_squat": 60.0, "test_t": 12.0},
-    "athlete_marcus": {"test_push_up": 15.0, "test_5_10_5_shuttle_run": 6.5, "test_shuttle_run": 15.0, "test_1rm_squat": 120.0, "test_t": 13.0},
-    "athlete_lara": {"test_push_up": 35.0, "test_5_10_5_shuttle_run": 5.8, "test_shuttle_run": 32.0, "test_1rm_squat": 80.0, "test_t": 10.5}
-}
-improvement_factor = {
-    "test_push_up": 2.5,
-    "test_5_10_5_shuttle_run": -0.08,
-    "test_shuttle_run": 2.0,
-    "test_1rm_squat": 4.0,
-    "test_t": -0.2
-}
-
-# INCREMENTAL tests count whole reps; noise must not produce "48.4 reps". Keep in sync with
-# SeedDataManager's demo roster.
-WHOLE_COUNT_TESTS = {"test_push_up"}
-
-one_year_ms = 31536000000
-ms_per_event = one_year_ms // 10
-
-random.seed(42)
-
-for i in range(10):
-    event_id = f"event_benchmark_{i}"
-    event_date = now - one_year_ms + (i * ms_per_event)
-    cursor.execute(
-        "INSERT INTO testing_events (id, groupId, name, date, location, notes, createdAt) VALUES (?, 'group_varsity_id', ?, ?, 'Main Field', NULL, ?)",
-        (event_id, f"Benchmark Testing Round {i + 1}", event_date, event_date)
-    )
-    for sort_idx, t_id in enumerate(test_ids):
-        cursor.execute(
-            "INSERT INTO event_test_cross_ref (eventId, testId, sortOrder) VALUES (?, ?, ?)",
-            (event_id, t_id, sort_idx)
-        )
-    for athlete_id, scores in base_scores.items():
-        for t_id in test_ids:
-            base_score = scores[t_id]
-            factor = improvement_factor[t_id]
-            noise = (random.random() - 0.5) * abs(factor)
-            final_score = round(base_score + (factor * i) + noise, 2)
-            if t_id in WHOLE_COUNT_TESTS:
-                final_score = float(round(final_score))
-            pct_base = 30 + (i * 5)
-            pct = min(99, max(1, pct_base + random.randint(0, 10)))
-            # Same labels norms.csv uses, so demo rows read like real results.
-            cls = "Superior" if pct >= 80 else ("Healthy Fitness Zone" if pct >= 40 else "Needs Improvement")
-            cursor.execute(
-                """INSERT INTO test_results (
-                    id, eventId, individualId, testId, rawScore, ageAtTime, weightAtTime, bodyWeightKg,
-                    percentile, classification, normVariantUsed, captureMethod, createdAt
-                ) VALUES (?, ?, ?, ?, ?, 18.0, NULL, NULL, ?, ?, NULL, 'MANUAL_ENTRY', ?)""",
-                (str(uuid.uuid4()), event_id, athlete_id, t_id, final_score, pct, cls, event_date)
-            )
+# 7. No sample roster. The asset is catalog only: the sample squads and their season of testing
+# events are seeded at first launch by SampleDataSeeder (app/.../data/seed), so event dates are
+# relative to the install ("two weeks ago" stays two weeks ago) and every score is graded by the
+# app's own norm lookup. Shipping rows here as well would freeze their dates at build time.
 
 cursor.execute(
     "INSERT OR REPLACE INTO catalog_metadata (metaKey, metaValue) VALUES (?, ?)",

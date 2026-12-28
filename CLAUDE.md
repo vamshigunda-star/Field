@@ -67,6 +67,10 @@ Presentation (ui/) → Domain (domain/) ← Data (data/)
   CSVs is not enough for existing installs. Add its id to `RETIRED_TEST_IDS` /
   `RETIRED_CATEGORY_IDS` in `SeedDataManager`: the CSV import then deletes it, or hides it
   (`isDeleted`) if results point at it. Body Composition was retired this way in v35.
+- **Sample data** (two Marvel squads, a graded season of events) is seeded at first launch by
+  `SampleDataSeeder` from `domain/model/demo/SampleDataset.kt`, not shipped in the asset, so its
+  dates stay relative to the install. Scores are graded by `CalculatePercentileUseCase`. Change the
+  dataset → bump `SampleDataset.VERSION`; never change its ids. See `DEVELOPMENT_CONTEXT.md` §6.
 - **Reseeding is safe:** bumping the seed key re-imports the catalog by upserting `test_categories`/`fitness_tests` and wholesale-replacing `norm_references` and the recommendation tables. It must NEVER delete user-generated data (`testing_events`, `test_results`, `event_test_cross_ref`, athletes, groups).
 
 ---

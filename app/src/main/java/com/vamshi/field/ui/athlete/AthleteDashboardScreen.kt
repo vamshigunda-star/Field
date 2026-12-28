@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.athlete
 
+import com.vamshi.field.ui.components.MedicalAlertChip
 import com.vamshi.field.ui.theme.primaryText
 import com.vamshi.field.domain.model.reports.describe
 import com.vamshi.field.ui.components.AsymmetryChip
@@ -157,34 +158,15 @@ fun AthleteDashboardContent(
             AppTopBar(
                 title = {
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(data?.athlete?.fullName ?: "Athlete", style = MaterialTheme.typography.titleLarge)
-                            if (data != null && (data.athlete.medicalAlert != null || data.athlete.isRestricted)) {
-                                Spacer(Modifier.width(8.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.errorContainer
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Warning,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = data.athlete.medicalAlert ?: "Restricted",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onErrorContainer,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
+                        Text(
+                            data?.athlete?.fullName ?: "Athlete",
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        // Below the name, not beside it: a long alert squeezed the name.
+                        if (data != null && (data.athlete.medicalAlert != null || data.athlete.isRestricted)) {
+                            MedicalAlertChip(data.athlete.medicalAlert ?: "Restricted")
                         }
                         if (data != null) {
                             val ind = data.athlete

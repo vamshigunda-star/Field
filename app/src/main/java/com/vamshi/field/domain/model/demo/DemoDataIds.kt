@@ -10,13 +10,23 @@ package com.vamshi.field.domain.model.demo
  * events again. What they can't do is change the samples themselves or mix them with real rosters.
  */
 object DemoDataIds {
-    val GROUPS: Set<String> = setOf("group_varsity_id", "group_junior_id")
-
-    val ATHLETES: Set<String> = setOf(
+    /**
+     * The first sample set (Varsity Football / Junior Basketball, ten benchmark rounds), replaced
+     * by [SampleDataset] in sample data v2. `SampleDataSeeder` deletes these rows wherever it
+     * finds them; they stay listed here so that a backup taken before v2 and restored later is
+     * still recognised as sample data (hidden, read-only) until the seeder replaces it.
+     */
+    val LEGACY_GROUPS: Set<String> = setOf("group_varsity_id", "group_junior_id")
+    val LEGACY_ATHLETES: Set<String> = setOf(
         "athlete_alex", "athlete_sarah", "athlete_marcus", "athlete_lara", "athlete_john"
     )
+    val LEGACY_EVENTS: Set<String> = (0 until 10).mapTo(linkedSetOf()) { "event_benchmark_$it" }
 
-    val EVENTS: Set<String> = (0 until 10).mapTo(linkedSetOf()) { "event_benchmark_$it" }
+    val GROUPS: Set<String> = SampleDataset.groupIds + LEGACY_GROUPS
+
+    val ATHLETES: Set<String> = SampleDataset.athleteIds + LEGACY_ATHLETES
+
+    val EVENTS: Set<String> = SampleDataset.eventIds + LEGACY_EVENTS
 
     const val READ_ONLY_MESSAGE = "Sample data is read-only. Create your own group or hide sample data in Settings."
 
@@ -24,7 +34,7 @@ object DemoDataIds {
 
     fun isSampleAthlete(athleteId: String): Boolean = athleteId in ATHLETES
 
-    /** One of the ten shipped benchmark events. These can't be deleted; their scores can change. */
+    /** One of the shipped sample testing events. These can't be deleted; their scores can change. */
     fun isPreloadedEvent(eventId: String): Boolean = eventId in EVENTS
 
     /**

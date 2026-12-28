@@ -8,6 +8,7 @@ import androidx.sqlite.execSQL
 import com.vamshi.field.data.local.Converters
 import com.vamshi.field.data.local.daos.auth.UserDao
 import com.vamshi.field.data.local.daos.backup.BackupDao
+import com.vamshi.field.data.local.daos.demo.SampleDataDao
 import com.vamshi.field.data.local.daos.people.PeopleDao
 import com.vamshi.field.data.local.daos.standards.RecommendationDao
 import com.vamshi.field.data.local.daos.standards.StandardsDao
@@ -52,6 +53,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun testingDao(): TestingDao
     abstract fun userDao(): UserDao
     abstract fun backupDao(): BackupDao
+    abstract fun sampleDataDao(): SampleDataDao
     abstract fun recommendationDao(): RecommendationDao
 
     companion object {

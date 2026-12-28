@@ -1,5 +1,6 @@
 package com.vamshi.field.ui.tour
 
+import com.vamshi.field.domain.model.demo.SampleDataset
 import com.vamshi.field.domain.model.reports.Classification
 import com.vamshi.field.domain.model.reports.PerformanceThresholds
 import com.vamshi.field.domain.model.reports.ordinal
@@ -174,8 +175,9 @@ sealed interface TourNavRequest {
 }
 
 object TourDemoIds {
-    const val GROUP = "group_varsity_id"
-    const val ATHLETE = "athlete_alex"
+    const val GROUP = SampleDataset.AVENGERS
+    /** Tony Stark: the season's biggest improver, so his report has a story to read. */
+    const val ATHLETE = "sample_athlete_tony_stark"
     const val CATEGORY = "cat_muscular_endurance"
     const val PRACTICE_EVENT_NAME = "Tour practice"
     /** Fewest tests the coach picks before Next unlocks on [TourStep.PICK_TESTS]. */
@@ -239,7 +241,7 @@ fun tourStepSpec(step: TourStep, targets: TourDemoTargets): TourStepSpec = when 
         advanceMode = TourAdvanceMode.NEXT_BUTTON,
         title = "Squads & medical alerts",
         body = if (targets.groupId == TourDemoIds.GROUP) {
-            "A group like Varsity Football is tested together. On the Athletes tab, a red warning icon flags medical alerts such as Sarah's asthma."
+            "A group like The Avengers is tested together. On the Athletes tab, a red warning icon flags medical alerts such as Clint Barton's hearing loss."
         } else {
             "A group is tested together in one session. On the Athletes tab, a red warning icon flags medical alerts."
         },
