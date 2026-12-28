@@ -378,14 +378,14 @@ class TourControllerTest {
 
 class TourDemoTargetsTest {
 
-    private val groups = listOf("sample_group_guardians", "sample_group_avengers")
+    private val groups = listOf("sample_group_comets", "sample_group_strikers")
     private val categories = listOf("cat_cardio", "cat_muscular_endurance")
-    private val athletes = listOf("sample_athlete_groot", "sample_athlete_tony_stark", "sample_athlete_gamora")
+    private val athletes = listOf("sample_athlete_groot_thomas", "sample_athlete_tony_mehta", "sample_athlete_gamora_pereira")
 
     @Test
     fun prefersTheShippedDemoRows() {
-        val t = resolveTourDemoTargets(groups, categories, athletes, athleteWithResultsId = "sample_athlete_gamora")
-        assertEquals(TourDemoTargets("sample_group_avengers", "sample_athlete_tony_stark", "cat_muscular_endurance"), t)
+        val t = resolveTourDemoTargets(groups, categories, athletes, athleteWithResultsId = "sample_athlete_gamora_pereira")
+        assertEquals(TourDemoTargets("sample_group_strikers", "sample_athlete_tony_mehta", "cat_muscular_endurance"), t)
     }
 
     @Test
@@ -396,8 +396,8 @@ class TourDemoTargetsTest {
 
     @Test
     fun missingDemoAthlete_fallsBackToAnAthleteWithResults() {
-        assertEquals("sample_athlete_gamora", resolveTourDemoTargets(groups, categories, listOf("sample_athlete_gamora"), "sample_athlete_gamora").athleteId)
-        assertNull(resolveTourDemoTargets(groups, categories, listOf("sample_athlete_groot"), null).athleteId)
+        assertEquals("sample_athlete_gamora_pereira", resolveTourDemoTargets(groups, categories, listOf("sample_athlete_gamora_pereira"), "sample_athlete_gamora_pereira").athleteId)
+        assertNull(resolveTourDemoTargets(groups, categories, listOf("sample_athlete_groot_thomas"), null).athleteId)
     }
 
     @Test
@@ -409,8 +409,8 @@ class TourDemoTargetsTest {
     @Test
     fun copy_namesTheSampleRowsOnlyWhenTheyAreThere() {
         val demo = resolveTourDemoTargets(groups, categories, athletes, null)
-        assertTrue(tourStepSpec(TourStep.SQUADS, demo).body.contains("The Avengers"))
-        assertFalse(tourStepSpec(TourStep.SQUADS, demo.copy(groupId = "group_a")).body.contains("The Avengers"))
+        assertTrue(tourStepSpec(TourStep.SQUADS, demo).body.contains("Riverside Strikers"))
+        assertFalse(tourStepSpec(TourStep.SQUADS, demo.copy(groupId = "group_a")).body.contains("Riverside Strikers"))
         assertTrue(tourStepSpec(TourStep.OPEN_CATEGORY, demo).body.contains("Muscular Endurance"))
         assertFalse(tourStepSpec(TourStep.PICK_TESTS, demo.copy(categoryId = "cat_cardio")).body.contains("Plank"))
     }

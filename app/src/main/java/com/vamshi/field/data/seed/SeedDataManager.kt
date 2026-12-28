@@ -234,7 +234,7 @@ class SeedDataManager @Inject constructor(
 
                 prefs.edit().putBoolean(KEY_SEEDED_VERSION, true).apply()
 
-            // 3. The sample roster (Marvel squads, a season of graded events). Needs the catalog.
+            // 3. The sample roster (two sports squads, a season of graded events). Needs the catalog.
             seedSampleData()
 
             Log.d(TAG, "Seeding pipeline finished.")

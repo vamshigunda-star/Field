@@ -236,14 +236,14 @@ The catalog source of truth is the CSVs in `app/src/main/assets/`: `test_categor
 
 ### Sample data (`domain/model/demo/`, `data/seed/SampleDataSeeder.kt`)
 Every install opens with a sample season so a coach can explore before entering anything: two
-Marvel-themed squads (The Avengers, Guardians of the Galaxy; 10 athletes each) and nine completed
+sports squads (Riverside Strikers, cricket; Northfield Comets, ultimate frisbee; 10 athletes each) and nine completed
 events (full 13-test batteries plus shorter check-ins) spread over ~9 months.
 - **`SampleDataset`** holds the roster, events and each athlete's story: an ability per fitness
   quality in *band units* (0 = middle of the Healthy zone for their sex and age, ±1 ≈ the
   Superior / Needs Improvement cut-off), a season trend, consistency, absences, a left/right gap.
-  Stories the tests pin (`SampleDataPlanTest`): Tony Stark improves red → yellow, Clint Barton's
-  endurance declines, Bucky Barnes's right-leg hop gap closes (FLAG → BALANCED), Groot's agility
-  grows red → green, Thor misses mid-season, Adam Warlock joins mid-season, Peter Parker (17) is
+  Stories the tests pin (`SampleDataPlanTest`): Tony improves red → yellow, Clint's endurance
+  declines, Bucky's right-leg hop gap closes (FLAG → BALANCED), Groot's agility grows
+  red → green, Thor misses mid-season, Adam joins mid-season, Peter Joshi (17) is
   graded on 13–19 norms.
 - **`SampleDataPlan`** turns it into rows deterministically. Dates are relative to the day it is
   seeded, which is why the sample season is **not** in the prepackaged asset (its dates would
@@ -257,7 +257,8 @@ events (full 13-test batteries plus shorter check-ins) spread over ~9 months.
   ids: sample events, practice events on a sample group, and solo events with only sample results.
 - `DemoDataIds` derives the read-only lock and the Show sample data filter from `SampleDataset`
   plus the legacy ids. **Changing an id strands old rows on existing installs; change names,
-  stories or events freely and bump `VERSION`.**
+  stories or events freely and bump `VERSION`.** Surnames, team names and venues stay
+  generic (no franchise names): Play removes apps over trademark use.
 
 **Whenever a CSV changes:** bump `CATALOG_VERSION` in both `SeedDataManager` and the script, and
 `KEY_SEEDED_VERSION` (currently `v36` / `data_seeded_version_v36`). **Whenever the schema changes:**
@@ -362,7 +363,7 @@ schema bump and for backup compatibility.
 
 ### Interactive app tour (`ui/tour/`)
 A 19-step spotlight tour over the real screens, in four chapters: Roster (tab, + to add an athlete,
-tick one, the Add to Group bar, The Avengers squad) →
+tick one, the Add to Group bar, Riverside Strikers squad) →
 Create an event (Group Testing, open Muscular Endurance, pick ≥ 2 tests, Start) → Live testing
 (tabs, toolbar, capture-method legend, enter one score, Finish) → Results (Reports tab, radar,
 Individual Test Breakdown, tap a test → trend chart) → done. The step table is `TourStep` in
@@ -395,7 +396,7 @@ Individual Test Breakdown, tap a test → trend chart) → done. The step table 
   false), and cleared by a restore, so restoring or updating coaches never see it. Replay from
   Getting Started, How to use Field, or Settings → Help.
 - Sample records are resolved at start (`resolveTourDemoTargets`) with fallbacks, since a coach
-  may have deleted `sample_group_avengers` / `sample_athlete_tony_stark` / the Muscular Endurance category.
+  may have deleted `sample_group_strikers` / `sample_athlete_tony_mehta` / the Muscular Endurance category.
 
 ### Backup / restore
 `BackupDataUseCase` / `RestoreDataUseCase` serialise to JSON (Gson) in the Drive app-data folder.

@@ -134,39 +134,39 @@ class SampleDataPlanTest {
             val brackets = ages.map { AgeBracket.of(it) }.toSet()
             assertEquals("${athlete.firstName} crosses a norm bracket: $ages", 1, brackets.size)
         }
-        assertTrue(plan.scores.filter { it.athleteId == "sample_athlete_peter_parker" }.all { it.ageAtTime in 13..19 })
+        assertTrue(plan.scores.filter { it.athleteId == "sample_athlete_peter_joshi" }.all { it.ageAtTime in 13..19 })
     }
 
     @Test
     fun eventsAreInThePast_inOrder_andAbsencesAreRespected() {
         assertTrue(plan.events.all { it.date < now })
-        assertTrue(plan.scores.none { it.athleteId == "sample_athlete_thor_odinson" && it.eventId == "sample_event_avengers_mid" })
-        assertTrue(plan.scores.none { it.athleteId == "sample_athlete_adam_warlock" && it.eventId == "sample_event_guardians_baseline" })
-        assertTrue(plan.scores.any { it.athleteId == "sample_athlete_adam_warlock" && it.eventId == "sample_event_guardians_final" })
+        assertTrue(plan.scores.none { it.athleteId == "sample_athlete_thor_lindqvist" && it.eventId == "sample_event_strikers_mid" })
+        assertTrue(plan.scores.none { it.athleteId == "sample_athlete_adam_iyer" && it.eventId == "sample_event_comets_baseline" })
+        assertTrue(plan.scores.any { it.athleteId == "sample_athlete_adam_iyer" && it.eventId == "sample_event_comets_final" })
     }
 
     @Test
-    fun tonyStark_improvesFromRedToAtLeastYellow() {
+    fun tony_improvesFromRedToAtLeastYellow() {
         for (test in listOf("test_beep", "test_plank_hold")) {
-            assertEquals(test, Classification.NEEDS_IMPROVEMENT, zone("sample_athlete_tony_stark", "sample_event_avengers_baseline", test))
-            val final = zone("sample_athlete_tony_stark", "sample_event_avengers_final", test)
+            assertEquals(test, Classification.NEEDS_IMPROVEMENT, zone("sample_athlete_tony_mehta", "sample_event_strikers_baseline", test))
+            val final = zone("sample_athlete_tony_mehta", "sample_event_strikers_final", test)
             assertTrue("$test final $final", final != Classification.NEEDS_IMPROVEMENT)
         }
     }
 
     @Test
-    fun clintBarton_declinesInEndurance() {
-        val base = reading("sample_athlete_clint_barton", "sample_event_avengers_baseline", "test_beep").headline.rawScore
-        val final = reading("sample_athlete_clint_barton", "sample_event_avengers_final", "test_beep").headline.rawScore
+    fun clint_declinesInEndurance() {
+        val base = reading("sample_athlete_clint_fernandes", "sample_event_strikers_baseline", "test_beep").headline.rawScore
+        val final = reading("sample_athlete_clint_fernandes", "sample_event_strikers_final", "test_beep").headline.rawScore
         assertTrue("beep $base -> $final", final < base)
-        assertEquals(Classification.NEEDS_IMPROVEMENT, zone("sample_athlete_clint_barton", "sample_event_avengers_final", "test_beep"))
-        assertEquals(Classification.SUPERIOR, zone("sample_athlete_clint_barton", "sample_event_avengers_final", "test_ruler_drop"))
+        assertEquals(Classification.NEEDS_IMPROVEMENT, zone("sample_athlete_clint_fernandes", "sample_event_strikers_final", "test_beep"))
+        assertEquals(Classification.SUPERIOR, zone("sample_athlete_clint_fernandes", "sample_event_strikers_final", "test_ruler_drop"))
     }
 
     @Test
-    fun buckyBarnes_rightLegGapFlagsAtBaselineAndClosesBySeasonEnd() {
-        val base = reading("sample_athlete_bucky_barnes", "sample_event_avengers_baseline", "test_single_leg_hop").asymmetry
-        val final = reading("sample_athlete_bucky_barnes", "sample_event_avengers_final", "test_single_leg_hop").asymmetry
+    fun bucky_rightLegGapFlagsAtBaselineAndClosesBySeasonEnd() {
+        val base = reading("sample_athlete_bucky_rao", "sample_event_strikers_baseline", "test_single_leg_hop").asymmetry
+        val final = reading("sample_athlete_bucky_rao", "sample_event_strikers_final", "test_single_leg_hop").asymmetry
         assertNotNull(base); assertNotNull(final)
         assertEquals(BodySide.RIGHT, base!!.weakerSide)
         assertEquals(AsymmetryLevel.FLAG, base.level)
@@ -175,24 +175,24 @@ class SampleDataPlanTest {
 
     @Test
     fun groot_agilityGrowsFromRedToGreen() {
-        assertEquals(Classification.NEEDS_IMPROVEMENT, zone("sample_athlete_groot", "sample_event_guardians_baseline", "test_t"))
-        assertEquals(Classification.SUPERIOR, zone("sample_athlete_groot", "sample_event_guardians_final", "test_t"))
+        assertEquals(Classification.NEEDS_IMPROVEMENT, zone("sample_athlete_groot_thomas", "sample_event_comets_baseline", "test_t"))
+        assertEquals(Classification.SUPERIOR, zone("sample_athlete_groot_thomas", "sample_event_comets_final", "test_t"))
     }
 
     @Test
     fun steadyAthletes_stayInTheirZone() {
-        val gamoraZones = SampleDataset.events.filter { it.groupId == SampleDataset.GUARDIANS && it.battery.any { b -> b.testId == "test_t" } }
-            .map { zone("sample_athlete_gamora", it.id, "test_t") }
+        val gamoraZones = SampleDataset.events.filter { it.groupId == SampleDataset.COMETS && it.battery.any { b -> b.testId == "test_t" } }
+            .map { zone("sample_athlete_gamora_pereira", it.id, "test_t") }
         assertTrue(gamoraZones.all { it == Classification.SUPERIOR })
-        assertEquals(Classification.SUPERIOR, zone("sample_athlete_steve_rogers", "sample_event_avengers_final", "test_1rm_squat"))
+        assertEquals(Classification.SUPERIOR, zone("sample_athlete_steve_carter", "sample_event_strikers_final", "test_1rm_squat"))
     }
 
     @Test
     fun profilesAreMixed_notOneColourPerAthlete() {
         // Every athlete is good at something and short of something at the final event (except
         // the captain and Gamora, who set the bar): the radar has a shape to read.
-        val finals = setOf("sample_event_avengers_final", "sample_event_guardians_final")
-        val allRounders = setOf("sample_athlete_steve_rogers", "sample_athlete_gamora", "sample_athlete_natasha_romanoff")
+        val finals = setOf("sample_event_strikers_final", "sample_event_comets_final")
+        val allRounders = setOf("sample_athlete_steve_carter", "sample_athlete_gamora_pereira", "sample_athlete_natasha_ivanova")
         for (athlete in SampleDataset.athletes.filter { it.id !in allRounders }) {
             val zones = readings.filter { it.individualId == athlete.id && it.eventId in finals }
                 .map { PerformanceThresholds.classify(it.percentile) }.toSet()

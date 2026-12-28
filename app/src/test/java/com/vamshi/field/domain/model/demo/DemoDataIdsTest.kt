@@ -9,7 +9,7 @@ class DemoDataIdsTest {
 
     @Test
     fun ids_coverTheSeededSampleRows() {
-        assertEquals(setOf("sample_group_avengers", "sample_group_guardians"), SampleDataset.groupIds)
+        assertEquals(setOf("sample_group_strikers", "sample_group_comets"), SampleDataset.groupIds)
         assertEquals(20, SampleDataset.athleteIds.size)
         assertEquals(9, SampleDataset.eventIds.size)
         assertTrue(DemoDataIds.GROUPS.containsAll(SampleDataset.groupIds))

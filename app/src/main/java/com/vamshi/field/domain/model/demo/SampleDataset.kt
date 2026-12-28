@@ -4,7 +4,7 @@ import com.vamshi.field.domain.model.people.BiologicalSex
 import com.vamshi.field.domain.model.testing.BodySide
 
 /**
- * The sample roster every new install opens with: two Marvel-themed squads, a season of testing
+ * The sample roster every new install opens with: two sports squads, a season of testing
  * events, and the performance story behind each athlete. Seeded by `SampleDataSeeder`; the scores
  * themselves come from [SampleScoreGenerator] and are graded by the app's own norm lookup, so the
  * colours, radar, trends and leaderboards a coach sees are the app working, not painted on.
@@ -104,69 +104,69 @@ object SampleDataset {
 
     // ---- Groups --------------------------------------------------------------------------------
 
-    const val AVENGERS = "sample_group_avengers"
-    const val GUARDIANS = "sample_group_guardians"
+    const val STRIKERS = "sample_group_strikers"
+    const val COMETS = "sample_group_comets"
 
     val groups: List<SampleGroup> = listOf(
-        SampleGroup(AVENGERS, "The Avengers", "Avengers Compound", "2026 Season"),
-        SampleGroup(GUARDIANS, "Guardians of the Galaxy", "Knowhere Training Bay", "2026 Season"),
+        SampleGroup(STRIKERS, "Riverside Strikers", "Riverside Cricket Ground", "2026 Season"),
+        SampleGroup(COMETS, "Northfield Comets", "Northfield Park", "2026 Season"),
     )
 
     // ---- Events --------------------------------------------------------------------------------
 
-    private const val AV_BASELINE = "sample_event_avengers_baseline"
-    private const val AV_SPEED_1 = "sample_event_avengers_speed_1"
-    private const val AV_MID = "sample_event_avengers_mid"
-    private const val AV_SPEED_2 = "sample_event_avengers_speed_2"
-    private const val AV_FINAL = "sample_event_avengers_final"
-    private const val GG_BASELINE = "sample_event_guardians_baseline"
-    private const val GG_CONDITIONING = "sample_event_guardians_conditioning"
-    private const val GG_MID = "sample_event_guardians_mid"
-    private const val GG_FINAL = "sample_event_guardians_final"
+    private const val ST_BASELINE = "sample_event_strikers_baseline"
+    private const val ST_SPEED_1 = "sample_event_strikers_speed_1"
+    private const val ST_MID = "sample_event_strikers_mid"
+    private const val ST_SPEED_2 = "sample_event_strikers_speed_2"
+    private const val ST_FINAL = "sample_event_strikers_final"
+    private const val CM_BASELINE = "sample_event_comets_baseline"
+    private const val CM_CONDITIONING = "sample_event_comets_conditioning"
+    private const val CM_MID = "sample_event_comets_mid"
+    private const val CM_FINAL = "sample_event_comets_final"
 
     val events: List<SampleEvent> = listOf(
         SampleEvent(
-            AV_BASELINE, AVENGERS, "Pre-season Baseline", daysAgo = 270, progress = 0.0,
-            battery = FULL_BATTERY, location = "Avengers Compound",
+            ST_BASELINE, STRIKERS, "Pre-season Baseline", daysAgo = 270, progress = 0.0,
+            battery = FULL_BATTERY, location = "Riverside Cricket Ground",
             notes = "Full battery before the training block. Everyone's starting point.",
         ),
         SampleEvent(
-            AV_SPEED_1, AVENGERS, "Speed & Power Check I", daysAgo = 200, progress = 0.25,
-            battery = SPEED_POWER, location = "Avengers Compound",
+            ST_SPEED_1, STRIKERS, "Speed & Power Check I", daysAgo = 200, progress = 0.25,
+            battery = SPEED_POWER, location = "Riverside Cricket Ground",
             notes = "Short check-in: sprint, change of direction and jumps only.",
         ),
         SampleEvent(
-            AV_MID, AVENGERS, "Mid-season Testing", daysAgo = 135, progress = 0.5,
-            battery = FULL_BATTERY, location = "Avengers Compound",
-            notes = "Thor away in Asgard and missed this session.",
+            ST_MID, STRIKERS, "Mid-season Testing", daysAgo = 135, progress = 0.5,
+            battery = FULL_BATTERY, location = "Riverside Cricket Ground",
+            notes = "Thor was away and missed this session.",
         ),
         SampleEvent(
-            AV_SPEED_2, AVENGERS, "Speed & Power Check II", daysAgo = 65, progress = 0.75,
-            battery = SPEED_POWER, location = "Avengers Compound",
+            ST_SPEED_2, STRIKERS, "Speed & Power Check II", daysAgo = 65, progress = 0.75,
+            battery = SPEED_POWER, location = "Riverside Cricket Ground",
         ),
         SampleEvent(
-            AV_FINAL, AVENGERS, "End-of-season Testing", daysAgo = 14, progress = 1.0,
-            battery = FULL_BATTERY, location = "Avengers Compound",
+            ST_FINAL, STRIKERS, "End-of-season Testing", daysAgo = 14, progress = 1.0,
+            battery = FULL_BATTERY, location = "Riverside Cricket Ground",
             notes = "Full battery to close the season. Compare with the Pre-season Baseline.",
         ),
         SampleEvent(
-            GG_BASELINE, GUARDIANS, "Baseline Assessment", daysAgo = 240, progress = 0.0,
-            battery = FULL_BATTERY, location = "Knowhere Training Bay",
+            CM_BASELINE, COMETS, "Baseline Assessment", daysAgo = 240, progress = 0.0,
+            battery = FULL_BATTERY, location = "Northfield Park",
             notes = "First full battery of the season.",
         ),
         SampleEvent(
-            GG_CONDITIONING, GUARDIANS, "Conditioning Check", daysAgo = 165, progress = 0.35,
-            battery = CONDITIONING, location = "The Milano",
-            notes = "Fitness and strength only, tested on board.",
+            CM_CONDITIONING, COMETS, "Conditioning Check", daysAgo = 165, progress = 0.35,
+            battery = CONDITIONING, location = "Northfield Sports Hall",
+            notes = "Fitness and strength only, tested indoors.",
         ),
         SampleEvent(
-            GG_MID, GUARDIANS, "Mid-point Testing", daysAgo = 95, progress = 0.6,
-            battery = FULL_BATTERY, location = "Knowhere Training Bay",
-            notes = "Adam Warlock's first session with the squad.",
+            CM_MID, COMETS, "Mid-point Testing", daysAgo = 95, progress = 0.6,
+            battery = FULL_BATTERY, location = "Northfield Park",
+            notes = "Adam's first session with the squad.",
         ),
         SampleEvent(
-            GG_FINAL, GUARDIANS, "Final Testing", daysAgo = 7, progress = 1.0,
-            battery = FULL_BATTERY, location = "Knowhere Training Bay",
+            CM_FINAL, COMETS, "Final Testing", daysAgo = 7, progress = 1.0,
+            battery = FULL_BATTERY, location = "Northfield Park",
         ),
     )
 
@@ -186,16 +186,16 @@ object SampleDataset {
     private val F = BiologicalSex.FEMALE
 
     val athletes: List<SampleAthlete> = listOf(
-        // ---- The Avengers ----
+        // ---- Riverside Strikers (cricket) ----
         SampleAthlete(
-            "sample_athlete_steve_rogers", "Steve", "Rogers", age = 36, sex = M, groupId = AVENGERS,
+            "sample_athlete_steve_carter", "Steve", "Carter", age = 36, sex = M, groupId = STRIKERS,
             ability = profile(1.4, 1.3, 1.4, 1.5, 1.4, 1.6, 0.1, 1.0, 0.9, 1.0),
             trend = mapOf(Quality.FLEXIBILITY to 0.3),
             consistency = 0.08,
             notes = "Squad captain.",
         ),
         SampleAthlete(
-            "sample_athlete_tony_stark", "Tony", "Stark", age = 37, sex = M, groupId = AVENGERS,
+            "sample_athlete_tony_mehta", "Tony", "Mehta", age = 37, sex = M, groupId = STRIKERS,
             ability = profile(-0.9, -0.6, -0.7, -0.5, -1.6, -1.4, -0.5, -0.3, 1.2, 1.4),
             trend = mapOf(
                 Quality.ENDURANCE to 1.6, Quality.SPEED to 1.0, Quality.STRENGTH to 1.0,
@@ -206,23 +206,23 @@ object SampleDataset {
             notes = "Started the season deconditioned after time in the lab.",
         ),
         SampleAthlete(
-            "sample_athlete_thor_odinson", "Thor", "Odinson", age = 34, sex = M, groupId = AVENGERS,
+            "sample_athlete_thor_lindqvist", "Thor", "Lindqvist", age = 34, sex = M, groupId = STRIKERS,
             ability = profile(0.4, -0.6, 1.8, 2.1, 0.2, 0.9, -1.3, -0.2, -0.4, 0.0),
             testOffsets = mapOf("test_pull_up" to -1.3, "test_single_leg_hop" to -0.4),
-            absentFrom = setOf(AV_MID),
+            absentFrom = setOf(ST_MID),
         ),
         SampleAthlete(
-            "sample_athlete_bruce_banner", "Bruce", "Banner", age = 38, sex = M, groupId = AVENGERS,
+            "sample_athlete_bruce_menon", "Bruce", "Menon", age = 38, sex = M, groupId = STRIKERS,
             ability = profile(-1.0, -1.1, -0.6, -0.4, -0.9, -0.5, 1.2, 0.8, -0.2, -0.3),
             trend = mapOf(Quality.STRENGTH to 0.3),
             notes = "Prefers yoga to the weights room.",
         ),
         SampleAthlete(
-            "sample_athlete_natasha_romanoff", "Natasha", "Romanoff", age = 33, sex = F, groupId = AVENGERS,
+            "sample_athlete_natasha_ivanova", "Natasha", "Ivanova", age = 33, sex = F, groupId = STRIKERS,
             ability = profile(1.0, 1.8, 0.9, 0.3, 0.9, 1.1, 1.9, 1.7, 1.0, 1.6),
         ),
         SampleAthlete(
-            "sample_athlete_clint_barton", "Clint", "Barton", age = 37, sex = M, groupId = AVENGERS,
+            "sample_athlete_clint_fernandes", "Clint", "Fernandes", age = 37, sex = M, groupId = STRIKERS,
             ability = profile(0.3, 0.4, 0.2, 0.2, 0.3, 0.4, -0.2, 1.1, 2.0, 1.9),
             trend = mapOf(
                 Quality.ENDURANCE to -1.7, Quality.SPEED to -0.7, Quality.POWER to -0.6,
@@ -231,51 +231,51 @@ object SampleDataset {
             medicalAlert = "Hearing loss: use a visual start signal",
         ),
         SampleAthlete(
-            "sample_athlete_wanda_maximoff", "Wanda", "Maximoff", age = 24, sex = F, groupId = AVENGERS,
+            "sample_athlete_wanda_kowalski", "Wanda", "Kowalski", age = 24, sex = F, groupId = STRIKERS,
             ability = profile(-0.3, -0.1, -0.4, -0.9, -0.7, -0.5, 0.8, 0.4, 0.7, 0.5),
-            trend = mapOf(Quality.ENDURANCE to 1.5, Quality.MUSCULAR_ENDURANCE to 1.3, Quality.STRENGTH to 0.9),
+            trend = mapOf(Quality.ENDURANCE to 1.5, Quality.MUSCULAR_ENDURANCE to 1.7, Quality.STRENGTH to 0.9),
         ),
         SampleAthlete(
-            "sample_athlete_sam_wilson", "Sam", "Wilson", age = 35, sex = M, groupId = AVENGERS,
+            "sample_athlete_sam_okafor", "Sam", "Okafor", age = 35, sex = M, groupId = STRIKERS,
             ability = profile(1.6, 0.9, 0.8, 0.4, 2.1, 1.0, 0.2, 0.4, 0.4, 0.6),
             trend = mapOf(Quality.SPEED to 0.2),
         ),
         SampleAthlete(
-            "sample_athlete_peter_parker", "Peter", "Parker", age = 17, sex = M, groupId = AVENGERS,
+            "sample_athlete_peter_joshi", "Peter", "Joshi", age = 17, sex = M, groupId = STRIKERS,
             ability = profile(1.2, 2.0, 1.9, 0.5, 0.6, 0.7, 1.4, 1.6, 1.2, 2.0),
             trend = mapOf(Quality.STRENGTH to 0.8, Quality.ENDURANCE to 0.5),
             notes = "Youngest on the squad: graded against 13–19 norms.",
         ),
         SampleAthlete(
-            "sample_athlete_bucky_barnes", "Bucky", "Barnes", age = 36, sex = M, groupId = AVENGERS,
+            "sample_athlete_bucky_rao", "Bucky", "Rao", age = 36, sex = M, groupId = STRIKERS,
             ability = profile(0.4, 0.2, 0.6, 1.3, 0.7, 1.2, -0.3, 0.2, 0.5, 0.8),
             trend = mapOf(Quality.SPEED to 0.5, Quality.AGILITY to 0.6, Quality.POWER to 0.5),
             sideGap = SideGap(BodySide.RIGHT, startPercent = 20.0, endPercent = 5.0),
             medicalAlert = "Right knee reconstruction: rehab ongoing",
         ),
 
-        // ---- Guardians of the Galaxy ----
+        // ---- Northfield Comets (ultimate frisbee) ----
         SampleAthlete(
-            "sample_athlete_peter_quill", "Peter", "Quill", age = 36, sex = M, groupId = GUARDIANS,
+            "sample_athlete_peter_brooks", "Peter", "Brooks", age = 36, sex = M, groupId = COMETS,
             ability = profile(0.3, 0.2, 0.1, 0.0, 0.3, -0.1, -0.2, 0.0, 0.6, 0.4),
             consistency = 0.5,
             notes = "Team captain. Training attendance varies.",
         ),
         SampleAthlete(
-            "sample_athlete_gamora", "Gamora", "Zen Whoberi", age = 29, sex = F, groupId = GUARDIANS,
+            "sample_athlete_gamora_pereira", "Gamora", "Pereira", age = 29, sex = F, groupId = COMETS,
             ability = profile(1.6, 1.9, 1.4, 1.2, 1.3, 1.5, 1.3, 1.4, 1.2, 1.5),
         ),
         SampleAthlete(
-            "sample_athlete_drax", "Drax", "the Destroyer", age = 38, sex = M, groupId = GUARDIANS,
+            "sample_athlete_drax_nair", "Drax", "Nair", age = 38, sex = M, groupId = COMETS,
             ability = profile(-0.9, -0.8, 0.9, 2.1, 0.0, 1.4, -1.4, -0.4, -1.0, -0.6),
             testOffsets = mapOf("test_pull_up" to -0.6),
         ),
         SampleAthlete(
-            "sample_athlete_rocket", "Rocket", "Raccoon", age = 22, sex = M, groupId = GUARDIANS,
+            "sample_athlete_rocket_singh", "Rocket", "Singh", age = 22, sex = M, groupId = COMETS,
             ability = profile(0.8, 1.4, -1.4, -1.6, -0.3, 0.0, 0.6, 1.0, 1.6, 2.1),
         ),
         SampleAthlete(
-            "sample_athlete_groot", "Groot", "Flora Colossus", age = 25, sex = M, groupId = GUARDIANS,
+            "sample_athlete_groot_thomas", "Groot", "Thomas", age = 25, sex = M, groupId = COMETS,
             ability = profile(-1.4, -1.6, 0.4, 1.6, -0.4, 0.9, -1.5, -0.5, -0.8, -1.3),
             trend = mapOf(
                 Quality.AGILITY to 3.0, Quality.SPEED to 2.0, Quality.COORDINATION to 1.5,
@@ -284,23 +284,23 @@ object SampleDataset {
             notes = "Still growing.",
         ),
         SampleAthlete(
-            "sample_athlete_mantis", "Mantis", "Brandt", age = 27, sex = F, groupId = GUARDIANS,
+            "sample_athlete_mantis_kapoor", "Mantis", "Kapoor", age = 27, sex = F, groupId = COMETS,
             ability = profile(-0.2, 0.4, -0.5, -1.1, 0.2, 0.1, 2.0, 1.9, 0.6, 1.0),
             trend = mapOf(Quality.STRENGTH to 0.6),
         ),
         SampleAthlete(
-            "sample_athlete_nebula", "Nebula", "Luphomoid", age = 31, sex = F, groupId = GUARDIANS,
+            "sample_athlete_nebula_mendes", "Nebula", "Mendes", age = 31, sex = F, groupId = COMETS,
             ability = profile(0.9, 1.0, 0.9, 1.0, 1.8, 1.6, 0.2, 0.6, 0.6, 1.0),
             trend = mapOf(Quality.SPEED to 0.6, Quality.AGILITY to 0.7, Quality.POWER to 0.5),
             notes = "Gamora's sister and rival.",
         ),
         SampleAthlete(
-            "sample_athlete_yondu_udonta", "Yondu", "Udonta", age = 38, sex = M, groupId = GUARDIANS,
+            "sample_athlete_yondu_grant", "Yondu", "Grant", age = 38, sex = M, groupId = COMETS,
             ability = profile(-0.2, 0.0, -0.3, 0.2, 0.4, 0.1, -0.6, 0.4, 2.2, 1.7),
             trend = mapOf(Quality.ENDURANCE to -1.2, Quality.MUSCULAR_ENDURANCE to -0.7, Quality.SPEED to -0.4),
         ),
         SampleAthlete(
-            "sample_athlete_kraglin_obfonteri", "Kraglin", "Obfonteri", age = 33, sex = M, groupId = GUARDIANS,
+            "sample_athlete_kraglin_das", "Kraglin", "Das", age = 33, sex = M, groupId = COMETS,
             ability = profile(-0.6, -0.5, -0.4, -0.3, -0.7, -0.5, -1.5, -0.2, 0.4, -0.4),
             trend = mapOf(
                 Quality.ENDURANCE to 0.8, Quality.STRENGTH to 0.6, Quality.MUSCULAR_ENDURANCE to 0.7,
@@ -308,10 +308,10 @@ object SampleDataset {
             ),
         ),
         SampleAthlete(
-            "sample_athlete_adam_warlock", "Adam", "Warlock", age = 22, sex = M, groupId = GUARDIANS,
+            "sample_athlete_adam_iyer", "Adam", "Iyer", age = 22, sex = M, groupId = COMETS,
             ability = profile(1.0, 0.7, 1.3, 1.0, -0.2, 0.4, 0.3, 0.2, 0.0, 0.6),
             trend = mapOf(Quality.ENDURANCE to 0.8),
-            absentFrom = setOf(GG_BASELINE, GG_CONDITIONING),
+            absentFrom = setOf(CM_BASELINE, CM_CONDITIONING),
             joinedDaysAgo = 110,
             notes = "Joined the squad mid-season.",
         ),
