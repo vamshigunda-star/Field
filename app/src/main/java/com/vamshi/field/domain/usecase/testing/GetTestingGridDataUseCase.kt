@@ -47,6 +47,17 @@ data class TestingGridData(
     /** Cells with at least one score — one per athlete × test, however many trials or sides. */
     val recordedCellCount: Int get() = resultByAthleteAndTest.size
 
+    /** Athletes with at least one score in this session. */
+    val testedAthleteCount: Int = results.mapTo(HashSet()) { it.individualId }.size
+
+    /**
+     * Athletes with at least one blank test. Reports have no separate "absent" record: an
+     * athlete with no result for a test is listed as Absent for it, so this is how many will be.
+     */
+    val athletesWithBlanksCount: Int = students.count { student ->
+        tests.any { test -> (student.id to test.id) !in resultByAthleteAndTest }
+    }
+
     /**
      * The side to record next: the one with fewer trials, right on a tie. Alternating sides
      * (R1, L1, R2, L2 …) keeps fatigue and learning from all landing on one leg.

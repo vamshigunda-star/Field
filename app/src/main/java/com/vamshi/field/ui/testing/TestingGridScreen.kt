@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,12 +96,13 @@ fun TestingGridScreen(
     )
 
     if (uiState.showCompletionDialog) {
-        val uniqueAthletesTested = uiState.gridData?.results?.map { it.individualId }?.distinct()?.size ?: 0
+        val uniqueAthletesTested = uiState.gridData?.testedAthleteCount ?: 0
         val totalResults = uiState.gridData?.recordedCellCount ?: 0
 
         TestingCompleteDialog(
             athleteCount = uniqueAthletesTested,
             testsRecordedCount = totalResults,
+            athletesWithBlanksCount = uiState.gridData?.athletesWithBlanksCount ?: 0,
             onViewReport = {
                 viewModel.onAction(TestingGridAction.OnDismissCompletionDialog)
                 onFinishToEventReport(viewModel.eventId, viewModel.groupId)
@@ -210,9 +212,7 @@ private fun TestingGridContent(
             val totalResults = uiState.gridData?.recordedCellCount ?: 0
             val hasResults = totalResults > 0
             val totalAthletes = uiState.gridData?.students?.size ?: 0
-            val uniqueAthletesTested = remember(uiState.gridData?.results) {
-                uiState.gridData?.results?.map { it.individualId }?.distinct()?.size ?: 0
-            }
+            val uniqueAthletesTested = uiState.gridData?.testedAthleteCount ?: 0
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -243,6 +243,25 @@ private fun TestingGridContent(
                             style = MaterialTheme.typography.labelMedium,
                             color = if (hasResults) MaterialTheme.colorScheme.primaryText else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    // Reports have no separate "absent" record: a blank cell is how an absence
+                    // is stored. Coaches couldn't know that, so say it where they enter scores.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.Info,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Absent? Leave it blank. It shows as Absent in reports.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 

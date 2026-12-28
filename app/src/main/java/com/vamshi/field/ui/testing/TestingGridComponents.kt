@@ -1,5 +1,7 @@
 package com.vamshi.field.ui.testing
 
+import com.vamshi.field.ui.util.countOf
+
 import com.vamshi.field.ui.theme.primaryText
 import com.vamshi.field.ui.components.FieldTextButton
 import com.vamshi.field.domain.model.testing.BodySide
@@ -809,6 +811,7 @@ fun ErrorState(message: String, onDismiss: () -> Unit) {
 fun TestingCompleteDialog(
     athleteCount: Int,
     testsRecordedCount: Int,
+    athletesWithBlanksCount: Int,
     onViewReport: () -> Unit,
     onBackToDashboard: () -> Unit,
     onContinueTesting: () -> Unit
@@ -876,6 +879,16 @@ fun TestingCompleteDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
+                if (athletesWithBlanksCount > 0) {
+                    Text(
+                        "${countOf(athletesWithBlanksCount, "athlete")} still ${if (athletesWithBlanksCount == 1) "has" else "have"} " +
+                            "blank tests. They'll show as Absent for those tests. Choose Continue Editing to add scores, now or later.",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         },
         confirmButton = {
