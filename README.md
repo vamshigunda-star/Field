@@ -2,7 +2,9 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23208441.svg)](https://doi.org/10.5281/zenodo.23208441)
 
-**Field** is an offline-first fitness testing and performance tracking app for coaches, PE teachers, and fitness professionals. It helps a coach run fitness testing events for their athlete groups, record results on the spot (including a built-in stopwatch for timed tests), and track performance against age/sex-based percentile norms over time.
+**[Get Field on Google Play](https://play.google.com/store/apps/details?id=com.vamshi.field)**: free, no ads, works offline.
+
+**Field** is an offline-first sports fitness testing and performance tracking app for coaches, PE teachers, and fitness professionals. It helps a coach run fitness testing events for their athlete groups, record results on the spot (including a built-in stopwatch for timed tests), and track performance against age/sex-based percentile norms over time.
 
 ## Features
 
@@ -19,7 +21,14 @@
 
 ## Install
 
-Field isn't on the Play Store. Install it straight from GitHub:
+Field is on Google Play: **[Get Field on Google Play](https://play.google.com/store/apps/details?id=com.vamshi.field)**. Installing from Play is
+the easiest way, and Play keeps the app up to date for you.
+
+[![Get it on Google Play](https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png)](https://play.google.com/store/apps/details?id=com.vamshi.field)
+
+### Or install the APK from GitHub
+
+If you can't use Google Play, install the app straight from GitHub:
 
 1. On your Android phone or tablet (Android 8.0 or newer), open the
    [latest release](https://github.com/vamshigunda-star/Field/releases/latest) and tap
@@ -27,11 +36,12 @@ Field isn't on the Play Store. Install it straight from GitHub:
 2. Open the downloaded file. If Android says installs from this source aren't allowed, tap
    **Settings**, turn on **Allow from this source**, and go back.
 3. Tap **Install**. If Google Play Protect warns about an unrecognised app, tap
-   **More details → Install anyway**. The warning appears because the app isn't from the Play
-   Store.
+   **More details → Install anyway**. The warning appears because this copy wasn't downloaded
+   from the Play Store.
 
 **Updating:** install the newer APK the same way, over the old one. Your data is kept. Updates
-aren't automatic, so check the releases page now and then. Back up to Google Drive (Settings → Data Backup &
+aren't automatic for GitHub installs, so check the releases page now and then. The Play and
+GitHub versions are signed with the same key, so either one can update the other. Back up to Google Drive (Settings → Data Backup &
 Restore) before changing phones.
 
 ## Tech stack

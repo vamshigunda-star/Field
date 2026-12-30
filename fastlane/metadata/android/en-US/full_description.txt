@@ -1,4 +1,10 @@
-Field helps coaches, PE teachers and fitness professionals run fitness testing for their athletes, right where the testing happens. It works completely offline, so you can use it on a sports ground with no signal.
+Field is a sports fitness testing app for coaches, PE teachers and fitness professionals. Run field tests for a whole team or class right where the testing happens, on the sports ground, in the school gym or on the track. It works completely offline, so you can use it with no signal.
+
+<b>Who uses Field</b>
+• Sports coaches testing a team before and after a training block
+• PE teachers running school fitness assessments for a whole class
+• Strength and conditioning coaches and athletic trainers tracking athlete performance
+• Fitness trainers and sports science students learning standard fitness test protocols
 
 <b>Run a testing event</b>
 • Pick a group and the tests you need, then record results athlete by athlete in a simple grid.
@@ -18,10 +24,21 @@ Norms are bracketed for childhood, adolescence, adults and older adults.
 • A list of athletes who need attention, so you know where to focus
 • Export reports to share with athletes, parents or colleagues
 
+<b>Fitness tests included</b>
+• Endurance and cardio: Beep Test (multi-stage fitness test), Yo-Yo Test, Cooper 12-minute run, 600m, 1 km and 1.5 mile runs, Rockport walk test
+• Speed: 5m, 10m, 20m, 30m, 40m, 50m and 100m sprints, flying sprint
+• Agility: T-Test, Illinois Agility Test, 5-10-5 shuttle run, SEMO agility test, hexagon test, zig-zag run
+• Power: vertical jump, standing broad jump, squat jump, medicine ball throw, single-leg and triple hop tests
+• Strength and muscular endurance: push-ups, pull-ups, sit-ups, curl-ups, plank, wall sit, handgrip strength, 1RM squat
+• Flexibility: toe touch, trunk flexion, back scratch, shoulder flexibility, knee-to-wall
+• Balance: Y-Balance, stork stand, flamingo balance, BESS, star excursion test
+• Coordination and reaction time: wall toss, ruler drop test, dribbling and passing tests, light and sound reaction sprints
+• Left and right sides recorded separately for one-sided tests, with the difference between legs shown
+
 <b>Built for coaches</b>
 • 83 fitness tests with instructions, most with a demonstration video
 • Create your own tests, with optional scoring bands
-• Organise athletes into groups, classes or squads
+• Organise athletes into groups, classes or squads, for school physical education (PE) fitness assessment or sports team testing
 • Starts with a small sample team so you can explore before adding your own athletes
 
 <b>Your data stays yours</b>
